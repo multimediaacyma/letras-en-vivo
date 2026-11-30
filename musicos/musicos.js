@@ -1,13 +1,14 @@
 import { watch, watchConnection } from "../comun/firebase.js";
-import { SONG_PRUEBA_ID, cache } from "../comun/modelo.js";
+import { cache } from "../comun/modelo.js";
 const $ = (id) => document.getElementById(id);
-let song = cache.load("song"), live = cache.load("live"), size = Number(localStorage.getItem("lev:size")) || 32;
+let song = (cache.load("song") || {}).data || null, songId = (cache.load("song") || {}).id || null, live = cache.load("live"), unsub = null, sid = null, size = Number(localStorage.getItem("lev:size")) || 32;
 watchConnection((ok) => { $("dot").className = "dot" + (ok ? " ok" : ""); $("conn").textContent = ok ? "En vivo" : "Sin conexión · mostrando lo último"; });
-watch("songs/" + SONG_PRUEBA_ID, (s) => { if (s) { song = s; cache.save("song", s); render(); } });
-watch("live", (l) => { if (l) { live = l; cache.save("live", l); render(); } });
+watch("live", (l) => { if (!l) return; live = l; cache.save("live", l);
+  if (l.songId && l.songId !== sid) { if (unsub) unsub(); sid = l.songId; unsub = watch("songs/" + sid, (s) => { if (s) { song = s; songId = sid; cache.save("song", { id: sid, data: s }); render(); } }); }
+  render(); });
 function render() {
   $("actual").style.fontSize = size + "px"; $("sig").style.fontSize = Math.round(size * 0.7) + "px";
-  if (!song || !live) { $("titulo").textContent = "Esperando al operador…"; return; }
+  if (!song || !live || songId !== live.songId || !song.sections || !song.sections[live.sectionIdx || 0]) { $("titulo").textContent = "Esperando al operador…"; return; }
   const i = live.sectionIdx || 0, s = song.sections[i], n = song.sections[i + 1];
   $("titulo").textContent = song.title; $("meta").textContent = "Tono " + song.key + " · " + s.label;
   const oculto = live.screen !== "live";

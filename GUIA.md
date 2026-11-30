@@ -21,3 +21,27 @@ Cuenta: multimediayalabanzas@gmail.com
 - Celular: abrí `/musicos/`. En otra pestaña o pantalla: `/proyeccion/` (clic para pantalla completa).
 - Tocá «Siguiente» en el operador: los otros dos cambian al instante.
 - Probá escribir desde músicos (F12 → consola): las reglas deben rechazarlo.
+
+---
+# Etapa b: biblioteca, setlist, audio de Drive y avance automático
+
+## Cargar una canción
+1. Operador → pestaña «Biblioteca» → «+ Nueva».
+2. Pegá la letra. Las partes se detectan solas (podés escribir títulos como Estrofa, Coro, Puente; si una parte se repite igual, la marca como Coro). Tocá «Detectar secciones» para ver cómo quedó y corregir.
+3. Audio: subí el mp3 a Google Drive → clic derecho → «Compartir» → «Cualquier persona con el enlace» (lector) → «Copiar enlace» → pegalo en «Audio en Drive».
+4. Guardar. Después tocá «+ Setlist» para sumarla al orden del día.
+
+## Grabar los tiempos (una sola vez por canción)
+1. En «En vivo» elegí la canción (tiene que tener audio).
+2. Tocá «Grabar tiempos»: la canción empieza a sonar desde el principio.
+3. Tocá «Siguiente» (o la barra espaciadora) justo cuando empieza cada parte.
+4. Al terminar tocá «Terminar y guardar». Los tiempos quedan guardados en la canción.
+5. Desde ese momento, con «Avance automático: SÍ», al reproducir el audio las letras cambian solas en la proyección y en los celulares. Si querés adelantarte o corregir, tocá manualmente: el avance automático retoma en el próximo cambio de parte.
+
+## Clave de API de Google (opcional, recomendada)
+Sin clave, el audio se carga con el enlace de descarga directa de Drive. Sirve para probar, pero Google puede bloquearlo con mucho uso o con archivos grandes. Para que sea estable:
+1. https://console.cloud.google.com → arriba elegí el proyecto `letras-en-vivo`.
+2. «APIs y servicios» → «Biblioteca» → buscá «Google Drive API» → «Habilitar».
+3. «APIs y servicios» → «Credenciales» → «Crear credenciales» → «Clave de API».
+4. En «Restricciones de la aplicación» elegí «Sitios web» y agregá `https://multimediaacyma.github.io/*`. En «Restricciones de API» elegí «Google Drive API». Guardar.
+5. Copiá la clave y pegala en `comun/config.js`, en `driveApiKey`. Volvé a subir ese archivo a GitHub.

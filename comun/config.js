@@ -9,3 +9,7 @@ export const firebaseConfig = {
   messagingSenderId: "312620535980",
   appId: "1:312620535980:web:274ac557e732681a3f8f09"
 };
+
+// Opcional: clave de API de Google para reproducir audio de Drive de forma estable (ver GUIA.md, "Música desde Drive").
+// Si queda vacía, la app usa el enlace de descarga directa de Drive (sirve para probar).
+export const driveApiKey = "";

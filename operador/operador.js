@@ -1,14 +1,32 @@
-import { auth, watch, write, patch, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js";
+import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js";
 import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js";
-const $ = (id) => document.getElementById(id);
-let song = null, live = null, user = null;
+import { parseTexto, formatSecciones } from "../comun/letras.js";
+import { idDeDrive, urlAudio, mmss } from "../comun/drive.js";
 
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const e = document.createElement(tag);
+  Object.entries(props).forEach(([k, v]) => {
+    if (k === "on") Object.entries(v).forEach(([ev, fn]) => e.addEventListener(ev, fn));
+    else if (k === "class") e.className = v;
+    else if (k === "text") e.textContent = v;
+    else e.setAttribute(k, v);
+  });
+  kids.flat().forEach((c) => c && e.append(c));
+  return e;
+};
+
+let user = null, songs = {}, live = null, song = null, setlist = [];
+let auto = true, rec = null, lastAuto = null, editId = null;
+let songUnsub = null, songIdSuscripto = null;
+const audio = $("audio");
+
+// ---------- Conexión y sesión ----------
 watchConnection((ok) => { $("dot").className = "dot" + (ok ? " ok" : ""); $("conn").textContent = ok ? "Conectado" : "Sin conexión"; });
 onAuthStateChanged(auth, (u) => {
   user = u;
-  $("login").style.display = u ? "none" : "block";
-  $("panel").style.display = u ? "grid" : "none";
-  $("quien").textContent = u ? "Sesión: " + u.email : "";
+  $("login").classList.toggle("hide", !!u); $("app").classList.toggle("hide", !u); $("salir").classList.toggle("hide", !u);
+  $("quien").textContent = u ? u.email : "";
 });
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault(); $("err").textContent = "";
@@ -17,36 +35,175 @@ $("f").addEventListener("submit", async (e) => {
 });
 $("salir").onclick = () => signOut(auth);
 
-watch("songs/" + SONG_PRUEBA_ID, (s) => { song = s; render(); });
-watch("live", (l) => { live = l; render(); });
-
-function msg(t) { $("msg").textContent = t; }
+function msg(t) { $("msg").textContent = t || ""; }
 async function seguro(fn) {
   try { await fn(); msg(""); }
-  catch (e) { msg(e.code === "PERMISSION_DENIED" || /permission/i.test(e.message) ? "Sin permiso: este usuario no está cargado como operador (ver GUIA.md, paso 5)." : "Error: " + e.message); }
+  catch (e) { msg(/permission/i.test(e.message || "") || e.code === "PERMISSION_DENIED" ? "Sin permiso: este usuario no está cargado como operador (ver GUIA.md)." : "Error: " + e.message); }
 }
-function render() {
-  if (!song) { $("titulo").textContent = "No hay canción cargada"; $("meta").textContent = "Tocá «Cargar canción de prueba»."; $("partes").innerHTML = ""; return; }
-  const idx = (live && live.sectionIdx) || 0, screen = (live && live.screen) || "live";
-  $("titulo").textContent = song.title; $("meta").textContent = "Tono " + song.key + " · " + song.bpm + " BPM · Parte " + (idx + 1) + " de " + song.sections.length + " · " + (screen === "live" ? "EN VIVO" : screen === "black" ? "PANTALLA NEGRA" : "PANTALLA BLANCA");
+
+// ---------- Datos en tiempo real ----------
+watch("songs", (s) => { songs = s || {}; renderBib(); renderSet(); renderVivo(); });
+watch("setlists/hoy", (v) => { setlist = (v && v.songIds) || []; renderSet(); renderVivo(); });
+watch("live", (l) => {
+  live = l;
+  if (l && l.songId && l.songId !== songIdSuscripto) {
+    if (songUnsub) songUnsub();
+    songIdSuscripto = l.songId; song = null; lastAuto = null;
+    songUnsub = watch("songs/" + l.songId, (s) => { song = s; cargarAudio(); renderVivo(); });
+  }
+  renderVivo();
+});
+
+// ---------- Pestañas ----------
+function tab(n) {
+  ["vivo", "bib", "set"].forEach((x) => { $("t-" + x).classList.toggle("hide", x !== n); $("b-" + x).className = x === n ? "on" : ""; });
+}
+$("b-vivo").onclick = () => tab("vivo"); $("b-bib").onclick = () => tab("bib"); $("b-set").onclick = () => tab("set");
+const enVivo = () => !$("t-vivo").classList.contains("hide");
+
+// ---------- En vivo ----------
+const idx = () => (live && live.sectionIdx) || 0;
+function renderVivo() {
+  const screen = (live && live.screen) || "live";
+  // Chips del setlist
+  $("chips").innerHTML = "";
+  setlist.forEach((id, i) => { if (songs[id]) $("chips").append(el("button", { class: id === (live && live.songId) ? "on" : "", text: (i + 1) + " · " + songs[id].title, on: { click: () => elegir(id) } })); });
+  if (!song || !song.sections) {
+    $("titulo").textContent = "Elegí una canción"; $("meta").textContent = "Desde el setlist o la Biblioteca."; $("partes").innerHTML = ""; $("player").classList.add("hide"); return;
+  }
+  const i = idx();
+  $("titulo").textContent = song.title;
+  $("meta").textContent = [song.key ? "Tono " + song.key : "", song.bpm ? song.bpm + " BPM" : "", "Parte " + (i + 1) + " de " + song.sections.length, screen === "live" ? "EN VIVO" : screen === "black" ? "PANTALLA NEGRA" : "PANTALLA BLANCA"].filter(Boolean).join(" · ");
   $("partes").innerHTML = "";
-  song.sections.forEach((s, i) => {
-    const b = document.createElement("button"); b.style.cssText = "text-align:left;padding:12px 14px;white-space:pre-line"; if (i === idx) b.className = "on";
-    b.textContent = (i + 1) + " · " + s.label + "\n" + s.text; b.onclick = () => ir(i); $("partes").appendChild(b);
+  song.sections.forEach((s, k) => {
+    const b = el("button", { class: "sec" + (k === i ? " on" : ""), on: { click: () => ir(k) } }, el("b", { text: (k + 1) + " · " + s.label }), el("span", { class: "t", text: typeof s.t === "number" ? mmss(s.t) : "" }), document.createTextNode("\n" + s.text));
+    $("partes").append(b);
   });
   $("negra").className = screen === "black" ? "on" : ""; $("blanca").className = screen === "white" ? "on" : "";
+  $("player").classList.toggle("hide", !song.audioFileId);
+  const tieneTiempos = song.sections.some((s) => typeof s.t === "number");
+  $("auto").className = "small" + (auto ? " on" : ""); $("auto").textContent = "Avance automático: " + (auto ? "SÍ" : "NO") + (tieneTiempos ? "" : " (sin tiempos aún)");
+  $("grabar").textContent = rec ? "Terminar y guardar" : "Grabar tiempos"; $("grabar").className = "small" + (rec ? " primary" : "");
+  $("player").classList.toggle("rec", !!rec);
+  $("recmsg").textContent = rec ? "Grabando: tocá «Siguiente» (o Espacio) justo cuando empiece cada parte." : "";
 }
-function ir(i) { if (!song) return; const n = song.sections.length; const k = Math.max(0, Math.min(n - 1, i)); seguro(() => patch("live", { mode: "song", songId: SONG_PRUEBA_ID, sectionIdx: k, screen: "live", ts: Date.now() })); }
-const idxActual = () => (live && live.sectionIdx) || 0;
-$("sig").onclick = () => ir(idxActual() + 1);
-$("ant").onclick = () => ir(idxActual() - 1);
+function elegir(id) { seguro(() => patch("live", { mode: "song", songId: id, sectionIdx: 0, screen: "live", ts: Date.now() })); tab("vivo"); }
+function siguienteDelSetlist() { const i = setlist.indexOf(live && live.songId); return i >= 0 && i < setlist.length - 1 ? setlist[i + 1] : null; }
+function ir(i) {
+  if (!song || !song.sections) return;
+  const n = song.sections.length;
+  if (i >= n) { if (rec) { terminarGrabacion(); return; } const sig = siguienteDelSetlist(); if (sig) elegir(sig); return; }
+  const k = Math.max(0, i);
+  if (rec && k > idx()) rec.times[k] = audio.currentTime;
+  seguro(() => patch("live", { mode: "song", songId: live.songId, sectionIdx: k, screen: "live", ts: Date.now() }));
+}
 function pantalla(m) { const cur = (live && live.screen) || "live"; seguro(() => patch("live", { screen: cur === m ? "live" : m, ts: Date.now() })); }
+$("sig").onclick = () => ir(idx() + 1); $("ant").onclick = () => ir(idx() - 1);
 $("negra").onclick = () => pantalla("black"); $("blanca").onclick = () => pantalla("white");
-$("cargar").onclick = () => seguro(async () => { await write("songs/" + SONG_PRUEBA_ID, { ...SONG_PRUEBA, updatedAt: Date.now() }); await write("live", { ...LIVE_INICIAL, ts: Date.now() }); });
 document.addEventListener("keydown", (e) => {
-  if (!user || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); ir(idxActual() + 1); }
-  else if (e.key === "ArrowLeft") ir(idxActual() - 1);
+  if (!user || !enVivo() || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); ir(idx() + 1); }
+  else if (e.key === "ArrowLeft") ir(idx() - 1);
   else if (e.key === "b" || e.key === "B") pantalla("black");
   else if (e.key === "w" || e.key === "W") pantalla("white");
 });
+
+// ---------- Audio de Drive, avance automático y grabación de tiempos ----------
+function cargarAudio() {
+  const id = song && song.audioFileId;
+  if (!id) { if (audio.dataset.id) { audio.pause(); audio.removeAttribute("src"); audio.dataset.id = ""; } return; }
+  if (audio.dataset.id !== id) { audio.pause(); audio.src = urlAudio(id); audio.dataset.id = id; audio.load(); lastAuto = null; rec = null; }
+}
+$("play").onclick = () => { if (audio.paused) audio.play().catch(() => msg("No se pudo reproducir el audio de Drive.")); else audio.pause(); };
+audio.addEventListener("play", () => ($("play").textContent = "❚❚ Pausar"));
+audio.addEventListener("pause", () => ($("play").textContent = "▶ Reproducir"));
+audio.addEventListener("error", () => msg("No se pudo cargar el audio. ¿El archivo está compartido como «cualquiera con el enlace»?"));
+audio.addEventListener("seeked", () => (lastAuto = null));
+audio.addEventListener("timeupdate", () => {
+  const d = audio.duration || 0;
+  $("tiempo").textContent = mmss(audio.currentTime) + " / " + mmss(d);
+  if (d) $("seek").value = Math.round((audio.currentTime / d) * 1000);
+  if (!auto || rec || !song || !song.sections || audio.paused) return;
+  let k = -1; song.sections.forEach((s, i) => { if (typeof s.t === "number" && s.t <= audio.currentTime) k = i; });
+  if (k >= 0 && k !== lastAuto) { lastAuto = k; seguro(() => patch("live", { sectionIdx: k, ts: Date.now() })); }
+});
+audio.addEventListener("ended", () => { if (rec) terminarGrabacion(); });
+$("seek").addEventListener("input", () => { if (audio.duration) audio.currentTime = ($("seek").value / 1000) * audio.duration; });
+$("auto").onclick = () => { auto = !auto; lastAuto = null; renderVivo(); };
+$("grabar").onclick = () => {
+  if (rec) { terminarGrabacion(); return; }
+  if (!song || !song.audioFileId) return;
+  rec = { times: [0] }; lastAuto = null; audio.currentTime = 0;
+  audio.play().catch(() => msg("No se pudo reproducir el audio de Drive."));
+  seguro(() => patch("live", { sectionIdx: 0, screen: "live", ts: Date.now() })); renderVivo();
+};
+async function terminarGrabacion() {
+  const r = rec; rec = null; audio.pause();
+  const secs = song.sections.map((s, i) => { const o = { ...s }; if (r.times[i] != null) o.t = Math.round(r.times[i] * 10) / 10; else delete o.t; return o; });
+  await seguro(() => patch("songs/" + live.songId, { sections: secs, updatedAt: Date.now() }));
+  msg("Tiempos guardados. Ya podés usar el avance automático."); renderVivo();
+}
+
+// ---------- Biblioteca ----------
+$("buscar").addEventListener("input", renderBib);
+function renderBib() {
+  const q = $("buscar").value.trim().toLowerCase();
+  $("lista").innerHTML = "";
+  Object.entries(songs).map(([id, s]) => ({ id, ...s })).sort((a, b) => (a.title || "").localeCompare(b.title || "", "es")).filter((s) => !q || (s.title || "").toLowerCase().includes(q)).forEach((s) => {
+    $("lista").append(el("div", { class: "card item" },
+      el("div", { class: "grow" }, el("b", { text: s.title }), el("div", { class: "muted", text: [s.key ? "Tono " + s.key : "", s.bpm ? s.bpm + " BPM" : "", s.audioFileId ? "con audio" : "", (s.sections || []).some((x) => typeof x.t === "number") ? "con tiempos" : ""].filter(Boolean).join(" · ") })),
+      el("button", { class: "small primary", text: "Proyectar", on: { click: () => elegir(s.id) } }),
+      el("button", { class: "small", text: "+ Setlist", on: { click: () => agregarSet(s.id) } }),
+      el("button", { class: "small", text: "Editar", on: { click: () => abrirEditor(s.id) } })));
+  });
+}
+function agregarSet(id) { if (!setlist.includes(id)) seguro(() => write("setlists/hoy", { name: "Hoy", songIds: [...setlist, id] })); }
+$("ejemplo").onclick = () => seguro(() => write("songs/" + SONG_PRUEBA_ID, { ...SONG_PRUEBA, updatedAt: Date.now() }));
+
+// Editor
+function renderTiempos(secs, prev) {
+  $("tiempos").innerHTML = "";
+  if (!secs.length) return;
+  $("tiempos").append(el("div", { class: "muted", text: "Inicio de cada parte en segundos (opcional; también se pueden grabar ensayando):" }));
+  secs.forEach((s, i) => $("tiempos").append(el("div", { class: "row" }, el("span", { text: s.label, style: "flex:1" }), el("input", { type: "number", step: "0.1", min: "0", class: "ti", style: "max-width:120px", "aria-label": "Inicio de " + s.label, value: prev && prev[i] != null ? prev[i] : "" }))));
+}
+const leerTiempos = () => [...document.querySelectorAll(".ti")].map((i) => (i.value === "" ? null : Number(i.value)));
+function abrirEditor(id) {
+  editId = id || null; const s = id ? songs[id] : null;
+  $("eh").textContent = s ? "Editar canción" : "Nueva canción";
+  $("eTitulo").value = s ? s.title || "" : ""; $("eAutor").value = s ? s.author || "" : ""; $("eTono").value = s ? s.key || "" : ""; $("eBpm").value = s && s.bpm ? s.bpm : "";
+  $("eAudio").value = s && s.audioFileId ? "https://drive.google.com/file/d/" + s.audioFileId + "/view" : "";
+  $("eLetra").value = s && s.sections ? formatSecciones(s.sections) : "";
+  renderTiempos(s && s.sections ? s.sections : [], s && s.sections ? s.sections.map((x) => (typeof x.t === "number" ? x.t : null)) : []);
+  $("borrar").classList.toggle("hide", !s); $("editor").classList.remove("hide"); $("eTitulo").focus(); $("editor").scrollIntoView({ behavior: "smooth" });
+}
+$("nueva").onclick = () => abrirEditor(null);
+$("cancelar").onclick = () => $("editor").classList.add("hide");
+$("detectar").onclick = () => { const prev = leerTiempos(); const secs = parseTexto($("eLetra").value); $("eLetra").value = formatSecciones(secs); renderTiempos(secs, prev); };
+$("guardar").onclick = () => {
+  const titulo = $("eTitulo").value.trim(); const secs = parseTexto($("eLetra").value);
+  if (!titulo) return msg("Falta el título."); if (!secs.length) return msg("Falta la letra.");
+  const tiempos = leerTiempos();
+  const sections = secs.map((s, i) => { const o = { ...s }; if (tiempos[i] != null && !isNaN(tiempos[i])) o.t = tiempos[i]; return o; });
+  const driveTxt = $("eAudio").value.trim(); const fid = idDeDrive(driveTxt);
+  if (driveTxt && !fid) return msg("No pude leer el enlace de Drive. Copiá el enlace del archivo («Compartir» → «Copiar enlace»).");
+  const data = { title: titulo, author: $("eAutor").value.trim(), key: $("eTono").value.trim(), bpm: Number($("eBpm").value) || null, audioFileId: fid || null, sections, updatedAt: Date.now() };
+  const id = editId || "s" + Date.now().toString(36);
+  seguro(async () => { await write("songs/" + id, data); $("editor").classList.add("hide"); msg("Canción guardada."); });
+};
+$("borrar").onclick = () => { if (editId && confirm("¿Borrar esta canción? No se puede deshacer.")) seguro(async () => { await borrar("songs/" + editId); if (setlist.includes(editId)) await write("setlists/hoy", { name: "Hoy", songIds: setlist.filter((x) => x !== editId) }); $("editor").classList.add("hide"); }); };
+
+// ---------- Setlist ----------
+function renderSet() {
+  $("setlist").innerHTML = "";
+  setlist.forEach((id, i) => {
+    const s = songs[id]; if (!s) return;
+    const mover = (d) => { const a = [...setlist]; const j = i + d; if (j < 0 || j >= a.length) return; [a[i], a[j]] = [a[j], a[i]]; seguro(() => write("setlists/hoy", { name: "Hoy", songIds: a })); };
+    $("setlist").append(el("div", { class: "card item" }, el("b", { text: (i + 1) + "." }), el("div", { class: "grow" }, el("b", { text: s.title })),
+      el("button", { class: "small primary", text: "Proyectar", on: { click: () => elegir(id) } }),
+      el("button", { class: "small", text: "↑", "aria-label": "Subir " + s.title, on: { click: () => mover(-1) } }),
+      el("button", { class: "small", text: "↓", "aria-label": "Bajar " + s.title, on: { click: () => mover(1) } }),
+      el("button", { class: "small", text: "✕", "aria-label": "Quitar " + s.title, on: { click: () => seguro(() => write("setlists/hoy", { name: "Hoy", songIds: setlist.filter((x) => x !== id) })) } })));
+  });
+  if (!setlist.length) $("setlist").append(el("div", { class: "card muted", text: "El setlist está vacío." }));
+}

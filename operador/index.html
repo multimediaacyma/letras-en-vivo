@@ -1,13 +1,65 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css"></head>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css">
+<style>
+.tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.grid2{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+textarea{width:100%;min-height:240px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);color:var(--text);padding:12px;font:inherit}
+label.l{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
+.sec{text-align:left;white-space:pre-line;padding:12px 14px;width:100%;position:relative}
+.sec .t{position:absolute;right:12px;top:10px;font-size:12px;opacity:.8}
+.hide{display:none!important}
+.chips{display:flex;gap:8px;overflow:auto;padding:2px 0}.chips button{white-space:nowrap;border-radius:999px}
+.stack{display:grid;gap:10px}
+.item{display:flex;gap:8px;align-items:center}.item .grow{flex:1;min-width:0;text-align:left}
+.small{min-height:44px;padding:0 14px}
+.rec{background:#3B1F1F;border-color:#8B3A3A}
+input[type=range]{padding:0;min-height:36px;accent-color:var(--accent)}
+</style></head>
 <body><div class="wrap">
 <h1 style="color:var(--accent);margin:0 0 4px">Panel del operador</h1>
-<div class="muted" id="estado"><span class="dot" id="dot"></span><span id="conn">Conectando…</span></div>
-<div class="card" id="login" style="margin-top:16px"><h2 style="margin-top:0">Ingresar</h2><form id="f" style="display:grid;gap:10px"><input id="email" type="email" placeholder="Correo del operador" autocomplete="username" required><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required><button class="primary" type="submit">Entrar</button><div id="err" class="muted"></div></form></div>
-<div id="panel" hidden style="margin-top:16px;display:none;gap:14px">
- <div class="card"><div class="muted" id="quien"></div><h2 id="titulo" style="margin:6px 0 2px"></h2><div class="muted" id="meta"></div><div style="margin-top:10px"><button id="cargar">Cargar canción de prueba</button> <button id="salir">Salir</button></div><div id="msg" class="muted" style="margin-top:8px"></div></div>
- <div class="card"><div id="partes" style="display:grid;gap:10px"></div></div>
- <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px"><button id="ant" style="min-height:72px">← Anterior</button><button id="sig" class="primary" style="min-height:72px">Siguiente →</button></div>
- <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button id="negra">Pantalla negra (B)</button><button id="blanca">Pantalla blanca (W)</button></div>
+<div class="muted"><span class="dot" id="dot"></span><span id="conn">Conectando…</span> · <span id="quien"></span> <button id="salir" class="small hide" style="min-height:36px">Salir</button></div>
+
+<div class="card" id="login" style="margin-top:16px"><h2 style="margin-top:0">Ingresar</h2><form id="f" class="stack"><input id="email" type="email" placeholder="Correo del operador" autocomplete="username" required><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required><button class="primary" type="submit">Entrar</button><div id="err" class="muted"></div></form></div>
+
+<div id="app" class="hide">
+<div class="tabs"><button id="b-vivo" class="on">En vivo</button><button id="b-bib">Biblioteca</button><button id="b-set">Setlist</button></div>
+<div id="msg" class="muted" style="margin-bottom:8px"></div>
+
+<section id="t-vivo" class="stack">
+ <div class="chips" id="chips"></div>
+ <div class="card"><h2 id="titulo" style="margin:0 0 2px"></h2><div class="muted" id="meta"></div></div>
+ <div class="card hide" id="player">
+  <audio id="audio" preload="auto"></audio>
+  <div class="row"><button id="play" class="primary" style="min-width:110px">▶ Reproducir</button><span id="tiempo" class="muted" style="min-width:90px">0:00 / 0:00</span><input id="seek" type="range" min="0" max="1000" value="0" style="flex:1;min-width:120px" aria-label="Posición de la canción"></div>
+  <div class="row" style="margin-top:10px"><button id="auto" class="small on">Avance automático: SÍ</button><button id="grabar" class="small">Grabar tiempos</button></div>
+  <div id="recmsg" class="muted" style="margin-top:8px"></div>
+ </div>
+ <div class="stack" id="partes"></div>
+ <div class="grid2"><button id="ant" style="min-height:72px">← Anterior</button><button id="sig" class="primary" style="min-height:72px">Siguiente →</button></div>
+ <div class="grid2"><button id="negra">Pantalla negra (B)</button><button id="blanca">Pantalla blanca (W)</button></div>
  <div class="muted">Atajos: ← → partes · Espacio siguiente · B negra · W blanca</div>
+</section>
+
+<section id="t-bib" class="stack hide">
+ <div class="row"><input id="buscar" type="search" placeholder="Buscar canción…" style="flex:1"><button id="nueva" class="primary">+ Nueva</button></div>
+ <div class="card hide" id="editor">
+  <h2 id="eh" style="margin-top:0">Nueva canción</h2>
+  <label class="l">Título</label><input id="eTitulo">
+  <div class="grid2"><div><label class="l">Autor (opcional)</label><input id="eAutor"></div><div><label class="l">Tono (opcional)</label><input id="eTono" placeholder="G"></div></div>
+  <div class="grid2"><div><label class="l">BPM (opcional)</label><input id="eBpm" type="number" min="30" max="260"></div><div></div></div>
+  <label class="l">Audio en Drive (pegá el enlace del archivo)</label><input id="eAudio" placeholder="https://drive.google.com/file/d/…/view">
+  <label class="l">Letra (pegala acá; las partes se detectan solas)</label><textarea id="eLetra" placeholder="Pegá la letra. Podés separar las partes con una línea en blanco o escribir títulos como Estrofa, Coro, Puente."></textarea>
+  <div class="row" style="margin-top:8px"><button id="detectar">Detectar secciones</button></div>
+  <div id="tiempos" class="stack" style="margin-top:8px"></div>
+  <div class="row" style="margin-top:14px"><button id="guardar" class="primary">Guardar</button><button id="cancelar">Cancelar</button><button id="borrar" class="hide" style="margin-left:auto">Borrar canción</button></div>
+ </div>
+ <div class="stack" id="lista"></div>
+ <button id="ejemplo" class="small">Agregar canción de ejemplo</button>
+</section>
+
+<section id="t-set" class="stack hide">
+ <div class="muted">Armá el orden del día. Agregá canciones con «+ Setlist» desde la Biblioteca.</div>
+ <div class="stack" id="setlist"></div>
+</section>
 </div></div>
 <script type="module" src="operador.js"></script></body></html>

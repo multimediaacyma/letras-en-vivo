@@ -209,25 +209,24 @@ function renderSet() {
   if (!setlist.length) $("setlist").append(el("div", { class: "card muted", text: "El setlist está vacío." }));
 }
 
-// ---------- Sincronizar una carpeta de Drive ----------
-$("dFolder").value = localStorage.getItem("lev:driveFolder") || driveFolderUrl;
-$("dSync").onclick = async () => {
-  const log = (t) => ($("dLog").textContent = t);
-  if (!hayClave()) return log("Falta la clave de API de Google en comun/config.js (ver GUIA.md, «Clave de API»).");
-  const fid = idDeCarpeta($("dFolder").value);
-  if (!fid) return log("No pude leer el enlace de la carpeta.");
-  localStorage.setItem("lev:driveFolder", $("dFolder").value.trim());
-  $("dSync").disabled = true; log("Leyendo la carpeta…");
+// ---------- Sincronización automática con Drive ----------
+let ultimaSync = 0, sincronizando = false;
+const logDrive = (t) => ($("dLog").textContent = t);
+async function sincronizarDrive() {
+  if (sincronizando) return;
+  if (!hayClave()) return logDrive("Drive: falta la clave de API en comun/config.js.");
+  const fid = idDeCarpeta(driveFolderUrl);
+  if (!fid) return logDrive("Drive: no pude leer el enlace de la carpeta de config.js.");
+  sincronizando = true; logDrive("Drive: sincronizando…");
   try {
     const sub = (await listarCarpeta(fid)).filter((f) => f.mimeType === "application/vnd.google-apps.folder");
     const carpMusica = sub.find((f) => /music|audio|cancion/.test(normalizar(f.name)));
     const carpLetras = sub.find((f) => /letra|lyric/.test(normalizar(f.name)));
-    if (!carpMusica || !carpLetras) return log("No encontré las dos subcarpetas. Tienen que llamarse, por ejemplo, «Música» y «Letras». Encontré: " + (sub.map((f) => f.name).join(", ") || "ninguna") + ".");
+    if (!carpMusica || !carpLetras) return logDrive("Drive: no encontré las subcarpetas «Música» y «Letras». Encontré: " + (sub.map((f) => f.name).join(", ") || "ninguna") + ".");
     const [audios, letras] = await Promise.all([listarCarpeta(carpMusica.id), listarCarpeta(carpLetras.id)]);
     const audioPorNombre = {}; audios.filter((a) => /^audio\//.test(a.mimeType) || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(a.name)).forEach((a) => (audioPorNombre[normalizar(a.name)] = a));
     let nuevas = 0, actualizadas = 0; const sinAudio = [], formato = [], errores = [];
-    for (let i = 0; i < letras.length; i++) {
-      const l = letras[i]; log("Procesando " + (i + 1) + " de " + letras.length + ": " + l.name);
+    for (const l of letras) {
       try {
         const texto = await leerLetra(l);
         if (texto == null) { formato.push(l.name); continue; }
@@ -236,13 +235,22 @@ $("dSync").onclick = async () => {
         const audio = audioPorNombre[clave]; if (!audio) sinAudio.push(l.name);
         const previa = songs[id];
         const sections = secs.map((s, k) => { const o = { ...s }; if (previa && previa.sections && previa.sections.length === secs.length && typeof previa.sections[k].t === "number") o.t = previa.sections[k].t; return o; });
-        const data = { title: quitarExtension(l.name), sections, audioFileId: audio ? audio.id : null, updatedAt: Date.now() };
-        await patch("songs/" + id, data);
+        const audioId = audio ? audio.id : null;
+        const igual = previa && previa.audioFileId === audioId && previa.sections && previa.sections.length === sections.length && sections.every((s, k) => s.text === previa.sections[k].text && s.type === previa.sections[k].type);
+        if (igual) continue;
+        await patch("songs/" + id, { title: quitarExtension(l.name), sections, audioFileId: audioId, updatedAt: Date.now() });
         previa ? actualizadas++ : nuevas++;
       } catch (e) { errores.push(l.name + ": " + e.message); }
     }
+    ultimaSync = Date.now();
+    const hora = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
     const sinLetra = Object.keys(audioPorNombre).filter((k) => !letras.some((l) => normalizar(l.name) === k)).map((k) => audioPorNombre[k].name);
-    log("Listo. Nuevas: " + nuevas + " · Actualizadas: " + actualizadas + "." + (sinAudio.length ? "\nSin audio: " + sinAudio.join(", ") : "") + (sinLetra.length ? "\nAudio sin letra: " + sinLetra.join(", ") : "") + (formato.length ? "\nFormato no soportado (usá Google Docs, Word .docx o .txt): " + formato.join(", ") : "") + (errores.length ? "\nErrores: " + errores.join(" | ") : ""));
-  } catch (e) { log("Error: " + e.message + (/403|API key|referer/i.test(e.message) ? "\n(Revisá que la API de Drive esté habilitada y que la clave permita tu sitio.)" : "")); }
-  finally { $("dSync").disabled = false; }
-};
+    const avisos = (sinAudio.length ? "\nSin audio: " + sinAudio.join(", ") : "") + (sinLetra.length ? "\nAudio sin letra: " + sinLetra.join(", ") : "") + (formato.length ? "\nFormato no soportado: " + formato.join(", ") : "") + (errores.length ? "\nErrores: " + errores.join(" | ") : "");
+    logDrive("Drive sincronizado " + hora + (nuevas || actualizadas ? " · " + nuevas + " nuevas, " + actualizadas + " actualizadas" : "") + avisos);
+  } catch (e) { logDrive("Drive: error — " + e.message + (/403|API key|referer/i.test(e.message) ? "\n(Revisá que la API de Drive esté habilitada y que la clave permita tu sitio.)" : "")); }
+  finally { sincronizando = false; }
+}
+// Al entrar el operador, al volver a la pestaña (si pasaron 5 min) y cada 10 minutos
+onAuthStateChanged(auth, (u) => { if (u) setTimeout(sincronizarDrive, 2000); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && user && Date.now() - ultimaSync > 300000) sincronizarDrive(); });
+setInterval(() => { if (user && !document.hidden) sincronizarDrive(); }, 600000);

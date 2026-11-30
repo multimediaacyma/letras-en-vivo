@@ -1,7 +1,7 @@
 import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js";
 import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js";
 import { parseTexto, formatSecciones } from "../comun/letras.js";
-import { idDeDrive, urlAudio, mmss } from "../comun/drive.js";
+import { idDeDrive, urlAudio, mmss, idDeCarpeta, normalizar, quitarExtension, listarCarpeta, leerLetra, hayClave } from "../comun/drive.js";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -207,3 +207,41 @@ function renderSet() {
   });
   if (!setlist.length) $("setlist").append(el("div", { class: "card muted", text: "El setlist está vacío." }));
 }
+
+// ---------- Sincronizar una carpeta de Drive ----------
+$("dFolder").value = localStorage.getItem("lev:driveFolder") || "";
+$("dSync").onclick = async () => {
+  const log = (t) => ($("dLog").textContent = t);
+  if (!hayClave()) return log("Falta la clave de API de Google en comun/config.js (ver GUIA.md, «Clave de API»).");
+  const fid = idDeCarpeta($("dFolder").value);
+  if (!fid) return log("No pude leer el enlace de la carpeta.");
+  localStorage.setItem("lev:driveFolder", $("dFolder").value.trim());
+  $("dSync").disabled = true; log("Leyendo la carpeta…");
+  try {
+    const sub = (await listarCarpeta(fid)).filter((f) => f.mimeType === "application/vnd.google-apps.folder");
+    const carpMusica = sub.find((f) => /music|audio|cancion/.test(normalizar(f.name)));
+    const carpLetras = sub.find((f) => /letra|lyric/.test(normalizar(f.name)));
+    if (!carpMusica || !carpLetras) return log("No encontré las dos subcarpetas. Tienen que llamarse, por ejemplo, «Música» y «Letras». Encontré: " + (sub.map((f) => f.name).join(", ") || "ninguna") + ".");
+    const [audios, letras] = await Promise.all([listarCarpeta(carpMusica.id), listarCarpeta(carpLetras.id)]);
+    const audioPorNombre = {}; audios.filter((a) => /^audio\//.test(a.mimeType) || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(a.name)).forEach((a) => (audioPorNombre[normalizar(a.name)] = a));
+    let nuevas = 0, actualizadas = 0; const sinAudio = [], formato = [], errores = [];
+    for (let i = 0; i < letras.length; i++) {
+      const l = letras[i]; log("Procesando " + (i + 1) + " de " + letras.length + ": " + l.name);
+      try {
+        const texto = await leerLetra(l);
+        if (texto == null) { formato.push(l.name); continue; }
+        const secs = parseTexto(texto); if (!secs.length) { errores.push(l.name + " (vacía)"); continue; }
+        const clave = normalizar(l.name); const id = "d_" + clave.replace(/ /g, "-").slice(0, 40);
+        const audio = audioPorNombre[clave]; if (!audio) sinAudio.push(l.name);
+        const previa = songs[id];
+        const sections = secs.map((s, k) => { const o = { ...s }; if (previa && previa.sections && previa.sections.length === secs.length && typeof previa.sections[k].t === "number") o.t = previa.sections[k].t; return o; });
+        const data = { title: quitarExtension(l.name), sections, audioFileId: audio ? audio.id : null, updatedAt: Date.now() };
+        await patch("songs/" + id, data);
+        previa ? actualizadas++ : nuevas++;
+      } catch (e) { errores.push(l.name + ": " + e.message); }
+    }
+    const sinLetra = Object.keys(audioPorNombre).filter((k) => !letras.some((l) => normalizar(l.name) === k)).map((k) => audioPorNombre[k].name);
+    log("Listo. Nuevas: " + nuevas + " · Actualizadas: " + actualizadas + "." + (sinAudio.length ? "\nSin audio: " + sinAudio.join(", ") : "") + (sinLetra.length ? "\nAudio sin letra: " + sinLetra.join(", ") : "") + (formato.length ? "\nFormato no soportado (usá Google Docs o .txt): " + formato.join(", ") : "") + (errores.length ? "\nErrores: " + errores.join(" | ") : ""));
+  } catch (e) { log("Error: " + e.message + (/403|API key|referer/i.test(e.message) ? "\n(Revisá que la API de Drive esté habilitada y que la clave permita tu sitio.)" : "")); }
+  finally { $("dSync").disabled = false; }
+};

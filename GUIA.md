@@ -45,3 +45,17 @@ Sin clave, el audio se carga con el enlace de descarga directa de Drive. Sirve p
 3. «APIs y servicios» → «Credenciales» → «Crear credenciales» → «Clave de API».
 4. En «Restricciones de la aplicación» elegí «Sitios web» y agregá `https://multimediaacyma.github.io/*`. En «Restricciones de API» elegí «Google Drive API». Guardar.
 5. Copiá la clave y pegala en `comun/config.js`, en `driveApiKey`. Volvé a subir ese archivo a GitHub.
+
+---
+# Sincronizar una carpeta de Drive (música + letras)
+Estructura sugerida:
+```
+Letras en Vivo/            <- esta carpeta se comparte («Cualquier persona con el enlace»)
+  Música/   Luz en el camino.mp3, Río de paz.mp3 …
+  Letras/   Luz en el camino (Google Doc o .txt), Río de paz …
+```
+- Cada canción tiene que llamarse igual en las dos subcarpetas (da igual mayúsculas, tildes y la extensión).
+- Las subcarpetas pueden llamarse «Música»/«Audio» y «Letras».
+- Las letras tienen que ser Google Docs o archivos .txt (los PDF y Word no se pueden leer).
+- Esta función **necesita la clave de API** de Google (sección «Clave de API de Google»).
+- Operador → Biblioteca → «Sincronizar con Drive» → pegá el enlace de la carpeta principal → «Sincronizar». Se puede repetir cuando agregues o cambies canciones: no duplica, actualiza. Los tiempos grabados se conservan si no cambia la cantidad de partes.

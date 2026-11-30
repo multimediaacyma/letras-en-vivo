@@ -38,6 +38,10 @@ h1.pg{margin:0 0 4px;font-size:28px}
 .quick small{display:block;color:var(--muted);font-weight:500}
 .prev{border-radius:18px;border:1px solid var(--line);background:radial-gradient(120% 120% at 30% 20%,#2a1f55,#0d0b1e);min-height:190px;display:grid;place-items:center;text-align:center;padding:22px;font-size:22px;line-height:1.35;white-space:pre-line;position:relative}
 .prevwrap{position:relative;aspect-ratio:16/9;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#000}.prevwrap iframe{width:100%;height:100%;border:0;pointer-events:none}.prevwrap .badge{position:absolute;left:12px;top:10px;font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:6px;padding:3px 8px}
+.az{position:absolute;right:10px;top:8px;display:flex;gap:6px}.az button{min-height:36px;padding:0 12px;border-radius:10px;background:#000a;border-color:#fff3;color:#fff}
+select{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);color:var(--text);padding:0 12px;width:100%;font:inherit}
+input[type=color]{padding:4px;min-height:48px}
+.chk{display:flex;gap:10px;align-items:center;min-height:48px}.chk input{width:22px;min-height:22px;accent-color:var(--accent)}
 .prev.black{background:#000}.prev.white{background:#fff;color:#111}
 .prev .badge{position:absolute;left:12px;top:10px;font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:6px;padding:3px 8px}
 .prev .next{position:absolute;bottom:10px;left:0;right:0;font-size:13px;opacity:.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 16px}
@@ -104,10 +108,24 @@ h1.pg{margin:0 0 4px;font-size:28px}
  <div class="two">
   <div class="stack">
    <div class="card"><h2 id="titulo" style="margin:0 0 2px"></h2><div class="muted" id="meta"></div></div>
-   <div class="prevwrap" id="prev"><iframe id="prevFrame" title="Vista previa de la proyección" tabindex="-1" src="about:blank"></iframe><span class="badge" id="pbadge">EN VIVO</span></div>
+   <div class="prevwrap" id="prev"><iframe id="prevFrame" title="Vista previa de la proyección" tabindex="-1" src="about:blank"></iframe><span class="badge" id="pbadge">EN VIVO</span><span class="az"><button id="aMenos" aria-label="Letra más chica">A−</button><button id="aMas" aria-label="Letra más grande">A+</button></span></div>
    <div class="grid2"><button id="ant" style="min-height:72px">← Anterior</button><button id="sig" class="primary" style="min-height:72px">Siguiente →</button></div>
    <div class="grid2"><button id="negra">Pantalla negra (B)</button><button id="blanca">Pantalla blanca (W)</button></div>
    <div class="muted">Atajos: ← → partes · Espacio siguiente · B negra · W blanca</div>
+   <div class="card"><h3 style="margin:0 0 4px">Apariencia de la pantalla</h3><div class="muted" style="margin-bottom:6px">Se ve al instante en la vista previa y en el proyector.</div>
+    <div class="grid2">
+     <div><label class="l">Fondo</label><select id="cBg"><option value="nebula">Nebulosa violeta</option><option value="color">Color liso</option><option value="grad">Degradado</option><option value="image">Imagen</option></select></div>
+     <div><label class="l">Transición</label><select id="cTrans"><option value="fade">Desvanecer</option><option value="slide">Deslizar</option><option value="none">Ninguna</option></select></div>
+    </div>
+    <div class="grid2" id="cColores"><div><label class="l">Color 1</label><input type="color" id="cC1"></div><div><label class="l">Color 2 (degradado)</label><input type="color" id="cC2"></div></div>
+    <div id="cImgBox"><label class="l">Imagen (enlace directo o enlace de Drive)</label><input id="cImg" placeholder="https://…"></div>
+    <div class="grid2">
+     <div><label class="l">Tipografía</label><select id="cFont"><option>Inter</option><option>Georgia</option><option>Arial</option><option>Arial Black</option><option>Trebuchet</option><option>Verdana</option></select></div>
+     <div><label class="l">Máximo de líneas por pantalla</label><select id="cLines"><option value="0">Automático (toda la parte)</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option></select></div>
+    </div>
+    <label class="l">Texto de la esquina derecha (por ejemplo, el nombre de tu iglesia)</label><input id="cBrand" placeholder="Opcional">
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="cTitle"> Mostrar título de la canción en la esquina</label>
+   </div>
   </div>
   <div class="stack" id="partes"></div>
  </div>

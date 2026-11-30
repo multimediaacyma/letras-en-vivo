@@ -1,6 +1,6 @@
 import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js";
 import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js";
-import { parseTexto, formatSecciones } from "../comun/letras.js";
+import { parseTexto, formatSecciones, paginar, CFG_DEFECTO } from "../comun/letras.js";
 import { driveFolderUrl } from "../comun/config.js";
 import { idDeDrive, urlAudio, mmss, idDeCarpeta, normalizar, quitarExtension, listarCarpeta, leerLetra, hayClave } from "../comun/drive.js";
 
@@ -121,23 +121,35 @@ function renderInicio() {
   $("qUltima").textContent = song && song.title ? song.title : "Ninguna todavía";
   $("qSet").textContent = setlist.length ? setlist.length + (setlist.length === 1 ? " canción" : " canciones") : "Vacío";
 }
-function elegir(id) { seguro(() => patch("live", { mode: "song", songId: id, sectionIdx: 0, screen: "live", ts: Date.now() })); tab("vivo"); }
+function elegir(id) { seguro(() => patch("live", { mode: "song", songId: id, sectionIdx: 0, sub: 0, screen: "live", ts: Date.now() })); tab("vivo"); }
 function siguienteDelSetlist() { const i = setlist.indexOf(live && live.songId); return i >= 0 && i < setlist.length - 1 ? setlist[i + 1] : null; }
-function ir(i) {
+const cfg = () => ({ ...CFG_DEFECTO, ...((live && live.cfg) || {}) });
+const subActual = () => (live && live.sub) || 0;
+const paginasDe = (k) => (song && song.sections && song.sections[k] ? paginar(song.sections[k].text, cfg().lines).length : 1);
+// Avanza o retrocede: primero las pantallas de una misma parte (si hay límite de líneas), después las partes
+function avanzar(d) {
+  if (!song || !song.sections) return;
+  const i = idx(), sub = subActual();
+  if (!rec && d > 0 && sub + 1 < paginasDe(i)) return void seguro(() => patch("live", { sub: sub + 1, ts: Date.now() }));
+  if (!rec && d < 0 && sub > 0) return void seguro(() => patch("live", { sub: sub - 1, ts: Date.now() }));
+  if (d < 0 && i > 0) { ir(i - 1, !rec ? paginasDe(i - 1) - 1 : 0); return; }
+  ir(i + d);
+}
+function ir(i, sub = 0) {
   if (!song || !song.sections) return;
   const n = song.sections.length;
   if (i >= n) { if (rec) { terminarGrabacion(); return; } const sig = siguienteDelSetlist(); if (sig) elegir(sig); return; }
   const k = Math.max(0, i);
   if (rec && k > idx()) rec.times[k] = audio.currentTime;
-  seguro(() => patch("live", { mode: "song", songId: live.songId, sectionIdx: k, screen: "live", ts: Date.now() }));
+  seguro(() => patch("live", { mode: "song", songId: live.songId, sectionIdx: k, sub, screen: "live", ts: Date.now() }));
 }
 function pantalla(m) { const cur = (live && live.screen) || "live"; seguro(() => patch("live", { screen: cur === m ? "live" : m, ts: Date.now() })); }
-$("sig").onclick = () => ir(idx() + 1); $("ant").onclick = () => ir(idx() - 1);
+$("sig").onclick = () => avanzar(1); $("ant").onclick = () => avanzar(-1);
 $("negra").onclick = () => pantalla("black"); $("blanca").onclick = () => pantalla("white");
 document.addEventListener("keydown", (e) => {
   if (!user || !enVivo() || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
-  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); ir(idx() + 1); }
-  else if (e.key === "ArrowLeft") ir(idx() - 1);
+  if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); avanzar(1); }
+  else if (e.key === "ArrowLeft") avanzar(-1);
   else if (e.key === "b" || e.key === "B") pantalla("black");
   else if (e.key === "w" || e.key === "W") pantalla("white");
 });
@@ -159,7 +171,7 @@ audio.addEventListener("timeupdate", () => {
   if (d) $("seek").value = Math.round((audio.currentTime / d) * 1000);
   if (!auto || rec || !song || !song.sections || audio.paused) return;
   let k = -1; song.sections.forEach((s, i) => { if (typeof s.t === "number" && s.t <= audio.currentTime) k = i; });
-  if (k >= 0 && k !== lastAuto) { lastAuto = k; seguro(() => patch("live", { sectionIdx: k, ts: Date.now() })); }
+  if (k >= 0 && k !== lastAuto) { lastAuto = k; seguro(() => patch("live", { sectionIdx: k, sub: 0, ts: Date.now() })); }
 });
 audio.addEventListener("ended", () => { if (rec) terminarGrabacion(); });
 $("seek").addEventListener("input", () => { if (audio.duration) audio.currentTime = ($("seek").value / 1000) * audio.duration; });
@@ -169,7 +181,7 @@ $("grabar").onclick = () => {
   if (!song || !song.audioFileId) return;
   rec = { times: [0] }; lastAuto = null; audio.currentTime = 0;
   audio.play().catch(() => msg("No se pudo reproducir el audio de Drive."));
-  seguro(() => patch("live", { sectionIdx: 0, screen: "live", ts: Date.now() })); renderVivo();
+  seguro(() => patch("live", { sectionIdx: 0, sub: 0, screen: "live", ts: Date.now() })); renderVivo();
 };
 async function terminarGrabacion() {
   const r = rec; rec = null; audio.pause();
@@ -289,3 +301,25 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden && us
 setInterval(() => { if (user && !document.hidden) sincronizarDrive(); }, 600000);
 
 $("dNow").onclick = sincronizarDrive;
+
+// ---------- Apariencia de la pantalla ----------
+function guardarCfg(cambios) { seguro(() => patch("live", { cfg: { ...cfg(), ...cambios }, ts: Date.now() })); }
+function pintarCfg() {
+  const c = cfg(), enfoque = document.activeElement && document.activeElement.id;
+  const set = (id, v) => { if (enfoque !== id) $(id).value = v; };
+  set("cBg", c.bg); set("cTrans", c.trans); set("cC1", c.c1); set("cC2", c.c2); set("cImg", c.img); set("cFont", c.font); set("cLines", String(c.lines)); set("cBrand", c.brand);
+  $("cTitle").checked = !!c.title;
+  $("cColores").classList.toggle("hide", c.bg !== "color" && c.bg !== "grad");
+  $("cImgBox").classList.toggle("hide", c.bg !== "image");
+}
+$("cBg").onchange = () => guardarCfg({ bg: $("cBg").value });
+$("cTrans").onchange = () => guardarCfg({ trans: $("cTrans").value });
+$("cFont").onchange = () => guardarCfg({ font: $("cFont").value });
+$("cLines").onchange = () => guardarCfg({ lines: Number($("cLines").value) });
+$("cC1").onchange = () => guardarCfg({ c1: $("cC1").value }); $("cC2").onchange = () => guardarCfg({ c2: $("cC2").value });
+$("cImg").onchange = () => guardarCfg({ img: $("cImg").value.trim() });
+$("cBrand").onchange = () => guardarCfg({ brand: $("cBrand").value.trim() });
+$("cTitle").onchange = () => guardarCfg({ title: $("cTitle").checked });
+$("aMas").onclick = () => guardarCfg({ size: Math.min(200, (Number(cfg().size) || 100) + 10) });
+$("aMenos").onclick = () => guardarCfg({ size: Math.max(50, (Number(cfg().size) || 100) - 10) });
+watch("live", pintarCfg);

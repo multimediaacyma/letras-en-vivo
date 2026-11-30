@@ -1,8 +1,8 @@
-import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js";
-import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js";
-import { parseTexto, formatSecciones, paginar, CFG_DEFECTO } from "../comun/letras.js";
-import { driveFolderUrl } from "../comun/config.js";
-import { idDeDrive, urlAudio, mmss, idDeCarpeta, normalizar, quitarExtension, listarCarpeta, leerLetra, hayClave } from "../comun/drive.js";
+import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js?v=8";
+import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js?v=8";
+import { parseTexto, formatSecciones, paginar, CFG_DEFECTO } from "../comun/letras.js?v=8";
+import { driveFolderUrl } from "../comun/config.js?v=8";
+import { idDeDrive, urlAudio, mmss, idDeCarpeta, normalizar, quitarExtension, listarCarpeta, leerLetra, hayClave } from "../comun/drive.js?v=8";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -36,7 +36,8 @@ $("f").addEventListener("submit", async (e) => {
 });
 $("salir").onclick = () => signOut(auth);
 
-function msg(t) { $("msg").textContent = t || ""; }
+let msgT = null;
+function msg(t) { const m = $("msg"); m.textContent = t || ""; m.classList.toggle("hide", !t); clearTimeout(msgT); if (t) msgT = setTimeout(() => m.classList.add("hide"), 6000); }
 async function seguro(fn) {
   try { await fn(); msg(""); }
   catch (e) { msg(/permission/i.test(e.message || "") || e.code === "PERMISSION_DENIED" ? "Sin permiso: este usuario no está cargado como operador (ver GUIA.md)." : "Error: " + e.message); }
@@ -60,7 +61,8 @@ const PAGINAS = ["inicio", "vivo", "bib", "biblia", "set", "ajustes"];
 function tab(n) {
   PAGINAS.forEach((x) => { $("t-" + x).classList.toggle("hide", x !== n); $("n-" + x).className = "nav" + (x === n ? " on" : ""); });
   window.scrollTo(0, 0);
-  if (n === "vivo" && $("prevFrame").getAttribute("src") === "about:blank") $("prevFrame").src = "../proyeccion/?embed=1";
+  if (n === "vivo" && $("prevFrame").getAttribute("src") === "about:blank") $("prevFrame").src = "../proyeccion/?v=8&embed=1";
+  if (n === "inicio" && $("iFrame").getAttribute("src") === "about:blank") $("iFrame").src = "../proyeccion/?v=8&embed=1";
 }
 PAGINAS.forEach((x) => ($("n-" + x).onclick = () => tab(x)));
 $("i-bib").onclick = () => tab("bib"); $("i-biblia").onclick = () => tab("biblia"); $("i-vivo").onclick = () => tab("vivo");
@@ -86,7 +88,7 @@ $("q-mus").onclick = async () => {
   const url = new URL("../musicos/", location.href).href;
   try { await navigator.clipboard.writeText(url); msg("Enlace de músicos copiado: " + url); } catch (e) { msg("Enlace de músicos: " + url); }
 };
-const enVivo = () => !$("t-vivo").classList.contains("hide");
+const enVivo = () => !$("t-vivo").classList.contains("hide") || !$("t-inicio").classList.contains("hide");
 
 // ---------- En vivo ----------
 const idx = () => (live && live.sectionIdx) || 0;
@@ -118,10 +120,31 @@ function renderVivo() {
   $("recmsg").textContent = rec ? "Grabando: tocá «Siguiente» (o Espacio) justo cuando empiece cada parte." : "";
 }
 function renderInicio() {
-  $("qUltima").textContent = song && song.title ? song.title : "Ninguna todavía";
-  $("qSet").textContent = setlist.length ? setlist.length + (setlist.length === 1 ? " canción" : " canciones") : "Vacío";
+  renderListaInicio();
+  $("qUltima").textContent = song && song.title ? song.title : "ninguna todavía";
+  $("qSet").textContent = setlist.length ? setlist.length + (setlist.length === 1 ? " canción" : " canciones") : "vacío";
+  const screen = (live && live.screen) || "live";
+  $("iBadge").textContent = screen === "live" ? "EN VIVO" : screen === "black" ? "PANTALLA NEGRA" : "PANTALLA BLANCA";
+  $("iNegra").className = screen === "black" ? "on" : ""; $("iBlanca").className = screen === "white" ? "on" : "";
+  if (!song || !song.sections) { $("iTitulo").textContent = "Elegí una canción"; $("iMeta").textContent = "Tocá una canción de la lista para proyectarla."; $("iPartes").innerHTML = ""; return; }
+  const i = idx(), pags = paginasDe(i);
+  $("iTitulo").textContent = song.title;
+  $("iMeta").textContent = ["Parte " + (i + 1) + " de " + song.sections.length, pags > 1 ? "pantalla " + (subActual() + 1) + " de " + pags : ""].filter(Boolean).join(" · ");
+  $("iPartes").innerHTML = "";
+  song.sections.forEach((s, k) => $("iPartes").append(el("button", { class: "sec" + (k === i ? " on" : ""), on: { click: () => ir(k) } }, el("b", { text: (k + 1) + " · " + s.label }), document.createTextNode("\n" + s.text))));
 }
-function elegir(id) { seguro(() => patch("live", { mode: "song", songId: id, sectionIdx: 0, sub: 0, screen: "live", ts: Date.now() })); tab("vivo"); }
+function renderListaInicio() {
+  const q = $("iBuscar").value.trim().toLowerCase(), cur = live && live.songId;
+  $("iLista").innerHTML = "";
+  const todas = Object.entries(songs).map(([id, s]) => ({ id, ...s })).sort((a, b) => (a.title || "").localeCompare(b.title || "", "es")).filter((s) => !q || (s.title || "").toLowerCase().includes(q));
+  todas.forEach((s) => $("iLista").append(el("button", { class: "item" + (s.id === cur ? " on" : ""), style: "justify-content:flex-start;text-align:left", on: { click: () => elegir(s.id, false) } }, el("span", { class: "grow", text: s.title }), el("span", { class: "muted", style: s.id === cur ? "color:inherit" : "", text: s.audioFileId ? "♪" : "" }))));
+  if (!todas.length) $("iLista").append(el("div", { class: "muted", text: "Todavía no hay canciones." }));
+}
+$("iBuscar").addEventListener("input", renderListaInicio);
+$("iAnt").onclick = () => avanzar(-1); $("iSig").onclick = () => avanzar(1);
+$("iNegra").onclick = () => pantalla("black"); $("iBlanca").onclick = () => pantalla("white");
+$("iAmas").onclick = () => $("aMas").click(); $("iAmenos").onclick = () => $("aMenos").click();
+function elegir(id, ir = true) { seguro(() => patch("live", { mode: "song", songId: id, sectionIdx: 0, sub: 0, screen: "live", ts: Date.now() })); if (ir) tab("vivo"); }
 function siguienteDelSetlist() { const i = setlist.indexOf(live && live.songId); return i >= 0 && i < setlist.length - 1 ? setlist[i + 1] : null; }
 const cfg = () => ({ ...CFG_DEFECTO, ...((live && live.cfg) || {}) });
 const subActual = () => (live && live.sub) || 0;
@@ -193,6 +216,7 @@ async function terminarGrabacion() {
 // ---------- Biblioteca ----------
 $("buscar").addEventListener("input", renderBib);
 function renderBib() {
+  renderListaInicio();
   const q = $("buscar").value.trim().toLowerCase();
   $("lista").innerHTML = "";
   Object.entries(songs).map(([id, s]) => ({ id, ...s })).sort((a, b) => (a.title || "").localeCompare(b.title || "", "es")).filter((s) => !q || (s.title || "").toLowerCase().includes(q)).forEach((s) => {
@@ -323,3 +347,5 @@ $("cTitle").onchange = () => guardarCfg({ title: $("cTitle").checked });
 $("aMas").onclick = () => guardarCfg({ size: Math.min(200, (Number(cfg().size) || 100) + 10) });
 $("aMenos").onclick = () => guardarCfg({ size: Math.max(50, (Number(cfg().size) || 100) - 10) });
 watch("live", pintarCfg);
+
+$("iFrame").src = "../proyeccion/?v=8&embed=1";

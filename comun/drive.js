@@ -1,5 +1,5 @@
 // Utilidades para audio en Google Drive
-import { driveApiKey } from "./config.js";
+import { driveApiKey } from "./config.js?v=8";
 export function idDeDrive(texto) {
   if (!texto) return "";
   const t = texto.trim();

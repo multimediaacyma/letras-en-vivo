@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css">
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css?v=8">
 <style>
 :root{--bg:#0D0D14;--panel:#151520;--panel2:#1D1D2B;--line:#2A2A3D;--text:#F1F0FA;--muted:#9A98B5;--accent:#7C6CF5;--onaccent:#fff;--side:#11111A}
 body{overflow-x:hidden}
@@ -11,6 +11,7 @@ label.l{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
 .sec{text-align:left;white-space:pre-line;padding:12px 14px;width:100%;position:relative}
 .sec .t{position:absolute;right:12px;top:10px;font-size:12px;opacity:.8}
 .hide{display:none!important}
+.toast{position:fixed;top:14px;right:14px;z-index:20;max-width:min(420px,90vw);background:var(--panel2);border:1px solid var(--accent);border-radius:14px;padding:12px 16px;box-shadow:0 8px 30px #0008}
 .chips{display:flex;gap:8px;overflow:auto;padding:2px 0}.chips button{white-space:nowrap;border-radius:999px}
 .stack{display:grid;gap:10px}
 .item{display:flex;gap:8px;align-items:center}.item .grow{flex:1;min-width:0;text-align:left}
@@ -84,26 +85,32 @@ input[type=color]{padding:4px;min-height:48px}
 </aside>
 
 <main class="main">
-<div id="msg" class="muted" style="margin-bottom:8px;min-height:0"></div>
+<div id="msg" class="toast hide"></div>
 
 <section id="t-inicio" class="stack">
- <div><h1 class="pg">Bienvenido</h1><div class="muted">¿Qué deseas hacer hoy?</div></div>
- <div class="grid3">
-  <div class="card bigcard"><div class="ic">♪</div><h2 style="margin:0">Música</h2><p>Biblioteca de canciones, letras y audios.</p><button class="primary" id="i-bib">Abrir</button></div>
-  <div class="card bigcard"><div class="ic">📖</div><h2 style="margin:0">Biblia</h2><p>Lee, busca y proyecta pasajes. Próximamente.</p><button class="primary" id="i-biblia">Abrir</button></div>
-  <div class="card bigcard"><div class="ic">▣</div><h2 style="margin:0">Proyección</h2><p>Pasá las partes de la canción en vivo.</p><button class="primary" id="i-vivo">Abrir</button></div>
- </div>
- <h3 style="margin:8px 0 0">Accesos rápidos</h3>
- <div class="quick">
-  <button id="q-ultima"><span style="font-size:22px;color:var(--accent)">★</span><span><b>Última canción</b><small id="qUltima">—</small></span></button>
-  <button id="q-set"><span style="font-size:22px;color:var(--accent)">☰</span><span><b>Setlist de hoy</b><small id="qSet">—</small></span></button>
-  <button id="q-proy"><span style="font-size:22px;color:var(--accent)">⧉</span><span><b>Abrir pantalla de proyección</b><small>Se abre en otra ventana</small></span></button>
-  <button id="q-mus"><span style="font-size:22px;color:var(--accent)">👥</span><span><b>Vista de músicos</b><small>Enlace para compartir</small></span></button>
+ <div class="row" style="justify-content:space-between"><div><h1 class="pg">Bienvenido</h1><div class="muted">Todo lo del servicio en una sola pantalla.</div></div><button id="q-proy" class="small primary">⧉ Abrir pantalla del proyector</button></div>
+ <div class="two">
+  <div class="stack">
+   <div class="card"><div class="muted" style="font-size:13px">En vivo ahora</div><h2 id="iTitulo" style="margin:2px 0 0">Elegí una canción</h2><div class="muted" id="iMeta"></div></div>
+   <div class="prevwrap"><iframe id="iFrame" title="Vista previa de la proyección" tabindex="-1" src="about:blank"></iframe><span class="badge" id="iBadge">EN VIVO</span><span class="az"><button id="iAmenos" aria-label="Letra más chica">A−</button><button id="iAmas" aria-label="Letra más grande">A+</button></span></div>
+   <div class="grid2"><button id="iAnt" style="min-height:64px">← Anterior</button><button id="iSig" class="primary" style="min-height:64px">Siguiente →</button></div>
+   <div class="grid2"><button id="iNegra">Pantalla negra (B)</button><button id="iBlanca">Pantalla blanca (W)</button></div>
+   <div class="stack" id="iPartes"></div>
+  </div>
+  <div class="stack">
+   <div class="card"><h3 style="margin:0 0 8px">Canciones</h3><input id="iBuscar" type="search" placeholder="Buscar canción…"><div class="stack" id="iLista" style="margin-top:10px;max-height:420px;overflow:auto"></div></div>
+   <div class="card"><h3 style="margin:0 0 8px">Accesos rápidos</h3><div class="stack">
+    <button id="q-ultima" style="justify-content:flex-start;text-align:left"><span style="color:var(--accent)">★</span>&nbsp; Última canción: <span id="qUltima" class="muted">—</span></button>
+    <button id="q-set" style="justify-content:flex-start;text-align:left"><span style="color:var(--accent)">☰</span>&nbsp; Setlist de hoy: <span id="qSet" class="muted">—</span></button>
+    <button id="q-mus" style="justify-content:flex-start;text-align:left"><span style="color:var(--accent)">👥</span>&nbsp; Copiar enlace de músicos</button>
+    <div class="grid3" style="gap:8px"><button id="i-bib" class="small">♪ Música</button><button id="i-biblia" class="small">📖 Biblia</button><button id="i-vivo" class="small">▣ Apariencia</button></div>
+   </div></div>
+  </div>
  </div>
 </section>
 
 <section id="t-vivo" class="stack hide">
- <div class="row" style="justify-content:space-between"><div><h1 class="pg">Proyección</h1><div class="muted">Controlá lo que se ve en el proyector y en los celulares.</div></div><button id="abrirProy" class="small primary">⧉ Abrir pantalla</button></div>
+ <div class="row" style="justify-content:space-between"><div><h1 class="pg">Proyección</h1><div class="muted">Controles y apariencia de la pantalla del proyector.</div></div><button id="abrirProy" class="small primary">⧉ Abrir pantalla</button></div>
  <div class="chips" id="chips"></div>
  <div class="two">
   <div class="stack">
@@ -178,4 +185,4 @@ input[type=color]{padding:4px;min-height:48px}
  <div id="recmsg" class="muted" style="margin-top:6px"></div>
 </div>
 </div>
-<script type="module" src="operador.js"></script></body></html>
+<script type="module" src="operador.js?v=8"></script></body></html>

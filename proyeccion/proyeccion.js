@@ -1,7 +1,7 @@
-import { watch } from "../comun/firebase.js";
-import { cache } from "../comun/modelo.js";
-import { paginar, CFG_DEFECTO, FUENTES } from "../comun/letras.js";
-import { idDeDrive, urlAudio } from "../comun/drive.js";
+import { watch } from "../comun/firebase.js?v=8";
+import { cache } from "../comun/modelo.js?v=8";
+import { paginar, CFG_DEFECTO, FUENTES } from "../comun/letras.js?v=8";
+import { idDeDrive, urlAudio } from "../comun/drive.js?v=8";
 const $ = (id) => document.getElementById(id);
 const EMBED = new URLSearchParams(location.search).has("embed");
 let song = (cache.load("song") || {}).data || null, songId = (cache.load("song") || {}).id || null, live = cache.load("live"), unsub = null, sid = null, ultimo = null, ultimoEstilo = "";

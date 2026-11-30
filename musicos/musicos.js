@@ -1,5 +1,5 @@
-import { watch, watchConnection } from "../comun/firebase.js";
-import { cache } from "../comun/modelo.js";
+import { watch, watchConnection } from "../comun/firebase.js?v=8";
+import { cache } from "../comun/modelo.js?v=8";
 const $ = (id) => document.getElementById(id);
 let song = (cache.load("song") || {}).data || null, songId = (cache.load("song") || {}).id || null, live = cache.load("live"), unsub = null, sid = null, size = Number(localStorage.getItem("lev:size")) || 32;
 watchConnection((ok) => { $("dot").className = "dot" + (ok ? " ok" : ""); $("conn").textContent = ok ? "En vivo" : "Sin conexión · mostrando lo último"; });

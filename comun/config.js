@@ -12,4 +12,7 @@ export const firebaseConfig = {
 
 // Opcional: clave de API de Google para reproducir audio de Drive de forma estable (ver GUIA.md, "Música desde Drive").
 // Si queda vacía, la app usa el enlace de descarga directa de Drive (sirve para probar).
-export const driveApiKey = "";
+export const driveApiKey = "AIzaSyDW4HPwn4ptTbevyk9iXRkGPfHogDSzs78";
+
+// Carpeta principal de Drive (con las subcarpetas Musica y Letras). Se carga sola en «Sincronizar con Drive».
+export const driveFolderUrl = "https://drive.google.com/drive/folders/1HoirpVYb1MJKu44H5Dlwb_6n_JtpdH1N?usp=sharing";

@@ -47,12 +47,48 @@ export async function listarCarpeta(id) {
   const url = API + "?q=" + q + "&fields=" + encodeURIComponent("files(id,name,mimeType)") + "&pageSize=1000&key=" + driveApiKey;
   return (await (await pedir(url)).json()).files || [];
 }
-// Lee el texto de una letra: Google Doc (se exporta) o archivo .txt
+// Lee un .docx (Word): es un zip; se extrae word/document.xml y se saca el texto de los párrafos
+async function textoDeDocx(buf) {
+  const dv = new DataView(buf), u8 = new Uint8Array(buf);
+  let eocd = -1;
+  for (let i = u8.length - 22; i >= 0; i--) { if (dv.getUint32(i, true) === 0x06054b50) { eocd = i; break; } }
+  if (eocd < 0) throw new Error("El .docx no es válido");
+  const n = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  for (let k = 0; k < n; k++) {
+    const metodo = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nl = dv.getUint16(p + 28, true), el = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true);
+    const lho = dv.getUint32(p + 42, true);
+    const nombre = new TextDecoder().decode(u8.subarray(p + 46, p + 46 + nl));
+    if (nombre === "word/document.xml") {
+      const ds = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      const datos = u8.subarray(ds, ds + csize);
+      let xml;
+      if (metodo === 0) xml = new TextDecoder().decode(datos);
+      else {
+        const stream = new Blob([datos]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+        xml = await new Response(stream).text();
+      }
+      return xml.split("</w:p>").map((par) =>
+        par.replace(/<w:tab\/>/g, " ").replace(/<w:br[^>]*\/>/g, "\n").replace(/<(?!w:t[ >])[^>]*>/g, "").replace(/<w:t[^>]*>/g, "")
+      ).join("\n")
+        .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+    }
+    p += 46 + nl + el + cl;
+  }
+  throw new Error("No encontré el texto dentro del .docx");
+}
+const MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+export const esLetraSoportada = (a) =>
+  a.mimeType === "application/vnd.google-apps.document" || a.mimeType === "text/plain" || a.mimeType === MIME_DOCX || /\.docx$/i.test(a.name || "");
+// Lee el texto de una letra: Google Doc (se exporta), .docx de Word o archivo .txt
 export async function leerLetra(archivo) {
-  let url;
-  if (archivo.mimeType === "application/vnd.google-apps.document") url = API + "/" + archivo.id + "/export?mimeType=text/plain&key=" + driveApiKey;
-  else if (archivo.mimeType === "text/plain") url = API + "/" + archivo.id + "?alt=media&key=" + driveApiKey;
-  else return null;
-  return (await (await pedir(url)).text()).replace(/^﻿/, "");
+  if (archivo.mimeType === "application/vnd.google-apps.document")
+    return (await (await pedir(API + "/" + archivo.id + "/export?mimeType=text/plain&key=" + driveApiKey)).text()).replace(/^\uFEFF/, "");
+  if (archivo.mimeType === "text/plain")
+    return (await (await pedir(API + "/" + archivo.id + "?alt=media&key=" + driveApiKey)).text()).replace(/^\uFEFF/, "");
+  if (archivo.mimeType === MIME_DOCX || /\.docx$/i.test(archivo.name || ""))
+    return textoDeDocx(await (await pedir(API + "/" + archivo.id + "?alt=media&key=" + driveApiKey)).arrayBuffer());
+  return null;
 }
 export const hayClave = () => !!driveApiKey;

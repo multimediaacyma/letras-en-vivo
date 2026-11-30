@@ -1,6 +1,7 @@
 import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js";
 import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js";
 import { parseTexto, formatSecciones } from "../comun/letras.js";
+import { driveFolderUrl } from "../comun/config.js";
 import { idDeDrive, urlAudio, mmss, idDeCarpeta, normalizar, quitarExtension, listarCarpeta, leerLetra, hayClave } from "../comun/drive.js";
 
 const $ = (id) => document.getElementById(id);
@@ -209,7 +210,7 @@ function renderSet() {
 }
 
 // ---------- Sincronizar una carpeta de Drive ----------
-$("dFolder").value = localStorage.getItem("lev:driveFolder") || "";
+$("dFolder").value = localStorage.getItem("lev:driveFolder") || driveFolderUrl;
 $("dSync").onclick = async () => {
   const log = (t) => ($("dLog").textContent = t);
   if (!hayClave()) return log("Falta la clave de API de Google en comun/config.js (ver GUIA.md, «Clave de API»).");
@@ -241,7 +242,7 @@ $("dSync").onclick = async () => {
       } catch (e) { errores.push(l.name + ": " + e.message); }
     }
     const sinLetra = Object.keys(audioPorNombre).filter((k) => !letras.some((l) => normalizar(l.name) === k)).map((k) => audioPorNombre[k].name);
-    log("Listo. Nuevas: " + nuevas + " · Actualizadas: " + actualizadas + "." + (sinAudio.length ? "\nSin audio: " + sinAudio.join(", ") : "") + (sinLetra.length ? "\nAudio sin letra: " + sinLetra.join(", ") : "") + (formato.length ? "\nFormato no soportado (usá Google Docs o .txt): " + formato.join(", ") : "") + (errores.length ? "\nErrores: " + errores.join(" | ") : ""));
+    log("Listo. Nuevas: " + nuevas + " · Actualizadas: " + actualizadas + "." + (sinAudio.length ? "\nSin audio: " + sinAudio.join(", ") : "") + (sinLetra.length ? "\nAudio sin letra: " + sinLetra.join(", ") : "") + (formato.length ? "\nFormato no soportado (usá Google Docs, Word .docx o .txt): " + formato.join(", ") : "") + (errores.length ? "\nErrores: " + errores.join(" | ") : ""));
   } catch (e) { log("Error: " + e.message + (/403|API key|referer/i.test(e.message) ? "\n(Revisá que la API de Drive esté habilitada y que la clave permita tu sitio.)" : "")); }
   finally { $("dSync").disabled = false; }
 };

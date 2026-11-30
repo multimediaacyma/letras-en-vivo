@@ -60,11 +60,27 @@ const PAGINAS = ["inicio", "vivo", "bib", "biblia", "set", "ajustes"];
 function tab(n) {
   PAGINAS.forEach((x) => { $("t-" + x).classList.toggle("hide", x !== n); $("n-" + x).className = "nav" + (x === n ? " on" : ""); });
   window.scrollTo(0, 0);
+  if (n === "vivo" && $("prevFrame").getAttribute("src") === "about:blank") $("prevFrame").src = "../proyeccion/?embed=1";
 }
 PAGINAS.forEach((x) => ($("n-" + x).onclick = () => tab(x)));
 $("i-bib").onclick = () => tab("bib"); $("i-biblia").onclick = () => tab("biblia"); $("i-vivo").onclick = () => tab("vivo");
 $("q-ultima").onclick = () => tab("vivo"); $("q-set").onclick = () => tab("set");
-const abrirProy = () => window.open("../proyeccion/", "proyeccion");
+// Abre la pantalla de proyección; si hay un segundo monitor/proyector conectado, la lleva ahí a pantalla completa
+async function abrirProy() {
+  const url = new URL("../proyeccion/", location.href).href;
+  try {
+    if (window.getScreenDetails) {
+      const d = await window.getScreenDetails();
+      const otra = d.screens.find((x) => x !== d.currentScreen);
+      if (otra) {
+        const w = window.open(url, "proyeccion", "left=" + otra.availLeft + ",top=" + otra.availTop + ",width=" + otra.availWidth + ",height=" + otra.availHeight);
+        if (w) { msg("Pantalla abierta en el segundo monitor. Hacé clic dentro de ella para pasar a pantalla completa."); return; }
+      }
+    }
+  } catch (e) { /* sin permiso: se abre normal */ }
+  window.open(url, "proyeccion");
+  msg("Arrastrá la ventana nueva al proyector y hacé clic dentro para pantalla completa.");
+}
 $("abrirProy").onclick = abrirProy; $("q-proy").onclick = abrirProy;
 $("q-mus").onclick = async () => {
   const url = new URL("../musicos/", location.href).href;
@@ -80,7 +96,7 @@ function renderVivo() {
   $("chips").innerHTML = "";
   setlist.forEach((id, i) => { if (songs[id]) $("chips").append(el("button", { class: id === (live && live.songId) ? "on" : "", text: (i + 1) + " · " + songs[id].title, on: { click: () => elegir(id) } })); });
   if (!song || !song.sections) {
-    $("titulo").textContent = "Elegí una canción"; $("meta").textContent = "Desde Listas o Música."; $("partes").innerHTML = ""; $("barra").classList.add("hide"); $("ptxt").textContent = ""; $("pnext").textContent = ""; renderInicio(); return;
+    $("titulo").textContent = "Elegí una canción"; $("meta").textContent = "Desde Listas o Música."; $("partes").innerHTML = ""; $("barra").classList.add("hide");  renderInicio(); return;
   }
   const i = idx();
   $("titulo").textContent = song.title;
@@ -93,9 +109,7 @@ function renderVivo() {
   $("negra").className = screen === "black" ? "on" : ""; $("blanca").className = screen === "white" ? "on" : "";
   $("barra").classList.toggle("hide", !song.audioFileId); $("barraTit").textContent = song.title;
   const sec = song.sections[i], sig = song.sections[i + 1];
-  $("prev").className = "prev" + (screen === "black" ? " black" : screen === "white" ? " white" : "");
   $("pbadge").textContent = screen === "live" ? "EN VIVO" : screen === "black" ? "PANTALLA NEGRA" : "PANTALLA BLANCA";
-  $("ptxt").textContent = screen === "live" && sec ? sec.text : ""; $("pnext").textContent = screen === "live" && sig ? "Sigue: " + sig.label : "";
   renderInicio();
   const tieneTiempos = song.sections.some((s) => typeof s.t === "number");
   $("auto").className = "small" + (auto ? " on" : ""); $("auto").textContent = "Auto: " + (auto ? "SÍ" : "NO") + (tieneTiempos ? "" : " (sin tiempos)");

@@ -15,6 +15,8 @@ function render() {
   if (nuevo === ultimo) return; ultimo = nuevo;
   txt.style.opacity = 0; setTimeout(() => { txt.textContent = nuevo; txt.style.opacity = 1; }, 220);
 }
-document.addEventListener("click", () => { $("hint").style.display = "none"; if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); });
+const EMBED = new URLSearchParams(location.search).has("embed");
+if (EMBED) $("hint").style.display = "none";
+document.addEventListener("click", () => { if (EMBED) return; $("hint").style.display = "none"; if (!document.fullscreenElement) document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); });
 setTimeout(() => ($("hint").style.display = "none"), 8000);
 render();

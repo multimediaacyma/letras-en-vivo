@@ -56,10 +56,20 @@ watch("live", (l) => {
 });
 
 // ---------- Pestañas ----------
+const PAGINAS = ["inicio", "vivo", "bib", "biblia", "set", "ajustes"];
 function tab(n) {
-  ["vivo", "bib", "set"].forEach((x) => { $("t-" + x).classList.toggle("hide", x !== n); $("b-" + x).className = x === n ? "on" : ""; });
+  PAGINAS.forEach((x) => { $("t-" + x).classList.toggle("hide", x !== n); $("n-" + x).className = "nav" + (x === n ? " on" : ""); });
+  window.scrollTo(0, 0);
 }
-$("b-vivo").onclick = () => tab("vivo"); $("b-bib").onclick = () => tab("bib"); $("b-set").onclick = () => tab("set");
+PAGINAS.forEach((x) => ($("n-" + x).onclick = () => tab(x)));
+$("i-bib").onclick = () => tab("bib"); $("i-biblia").onclick = () => tab("biblia"); $("i-vivo").onclick = () => tab("vivo");
+$("q-ultima").onclick = () => tab("vivo"); $("q-set").onclick = () => tab("set");
+const abrirProy = () => window.open("../proyeccion/", "proyeccion");
+$("abrirProy").onclick = abrirProy; $("q-proy").onclick = abrirProy;
+$("q-mus").onclick = async () => {
+  const url = new URL("../musicos/", location.href).href;
+  try { await navigator.clipboard.writeText(url); msg("Enlace de músicos copiado: " + url); } catch (e) { msg("Enlace de músicos: " + url); }
+};
 const enVivo = () => !$("t-vivo").classList.contains("hide");
 
 // ---------- En vivo ----------
@@ -70,7 +80,7 @@ function renderVivo() {
   $("chips").innerHTML = "";
   setlist.forEach((id, i) => { if (songs[id]) $("chips").append(el("button", { class: id === (live && live.songId) ? "on" : "", text: (i + 1) + " · " + songs[id].title, on: { click: () => elegir(id) } })); });
   if (!song || !song.sections) {
-    $("titulo").textContent = "Elegí una canción"; $("meta").textContent = "Desde el setlist o la Biblioteca."; $("partes").innerHTML = ""; $("player").classList.add("hide"); return;
+    $("titulo").textContent = "Elegí una canción"; $("meta").textContent = "Desde Listas o Música."; $("partes").innerHTML = ""; $("barra").classList.add("hide"); $("ptxt").textContent = ""; $("pnext").textContent = ""; renderInicio(); return;
   }
   const i = idx();
   $("titulo").textContent = song.title;
@@ -81,12 +91,21 @@ function renderVivo() {
     $("partes").append(b);
   });
   $("negra").className = screen === "black" ? "on" : ""; $("blanca").className = screen === "white" ? "on" : "";
-  $("player").classList.toggle("hide", !song.audioFileId);
+  $("barra").classList.toggle("hide", !song.audioFileId); $("barraTit").textContent = song.title;
+  const sec = song.sections[i], sig = song.sections[i + 1];
+  $("prev").className = "prev" + (screen === "black" ? " black" : screen === "white" ? " white" : "");
+  $("pbadge").textContent = screen === "live" ? "EN VIVO" : screen === "black" ? "PANTALLA NEGRA" : "PANTALLA BLANCA";
+  $("ptxt").textContent = screen === "live" && sec ? sec.text : ""; $("pnext").textContent = screen === "live" && sig ? "Sigue: " + sig.label : "";
+  renderInicio();
   const tieneTiempos = song.sections.some((s) => typeof s.t === "number");
-  $("auto").className = "small" + (auto ? " on" : ""); $("auto").textContent = "Avance automático: " + (auto ? "SÍ" : "NO") + (tieneTiempos ? "" : " (sin tiempos aún)");
+  $("auto").className = "small" + (auto ? " on" : ""); $("auto").textContent = "Auto: " + (auto ? "SÍ" : "NO") + (tieneTiempos ? "" : " (sin tiempos)");
   $("grabar").textContent = rec ? "Terminar y guardar" : "Grabar tiempos"; $("grabar").className = "small" + (rec ? " primary" : "");
-  $("player").classList.toggle("rec", !!rec);
+  $("barra").classList.toggle("rec", !!rec);
   $("recmsg").textContent = rec ? "Grabando: tocá «Siguiente» (o Espacio) justo cuando empiece cada parte." : "";
+}
+function renderInicio() {
+  $("qUltima").textContent = song && song.title ? song.title : "Ninguna todavía";
+  $("qSet").textContent = setlist.length ? setlist.length + (setlist.length === 1 ? " canción" : " canciones") : "Vacío";
 }
 function elegir(id) { seguro(() => patch("live", { mode: "song", songId: id, sectionIdx: 0, screen: "live", ts: Date.now() })); tab("vivo"); }
 function siguienteDelSetlist() { const i = setlist.indexOf(live && live.songId); return i >= 0 && i < setlist.length - 1 ? setlist[i + 1] : null; }
@@ -254,3 +273,5 @@ async function sincronizarDrive() {
 onAuthStateChanged(auth, (u) => { if (u) setTimeout(sincronizarDrive, 2000); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && user && Date.now() - ultimaSync > 300000) sincronizarDrive(); });
 setInterval(() => { if (user && !document.hidden) sincronizarDrive(); }, 600000);
+
+$("dNow").onclick = sincronizarDrive;

@@ -1,8 +1,11 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css">
 <style>
+:root{--bg:#0D0D14;--panel:#151520;--panel2:#1D1D2B;--line:#2A2A3D;--text:#F1F0FA;--muted:#9A98B5;--accent:#7C6CF5;--onaccent:#fff;--side:#11111A}
+body{overflow-x:hidden}
 .tabs{display:flex;gap:8px;margin:14px 0}.tabs button{flex:1}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .grid2{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+.grid3{display:grid;gap:14px;grid-template-columns:repeat(3,1fr)}
 textarea{width:100%;min-height:240px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);color:var(--text);padding:12px;font:inherit}
 label.l{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
 .sec{text-align:left;white-space:pre-line;padding:12px 14px;width:100%;position:relative}
@@ -14,33 +17,103 @@ label.l{display:block;font-size:13px;color:var(--muted);margin:12px 0 4px}
 .small{min-height:44px;padding:0 14px}
 .rec{background:#3B1F1F;border-color:#8B3A3A}
 input[type=range]{padding:0;min-height:36px;accent-color:var(--accent)}
+h1.pg{margin:0 0 4px;font-size:28px}
+/* Central: menú lateral */
+.shell{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.side{background:var(--side);border-right:1px solid var(--line);padding:18px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 16px}
+.brand .logo{width:38px;height:38px;border-radius:12px;background:var(--accent);display:grid;place-items:center;font-size:20px}
+.brand b{display:block;line-height:1.1}.brand span{font-size:12px;color:var(--muted)}
+.nav{display:flex;align-items:center;gap:12px;justify-content:flex-start;width:100%;border:0;background:transparent;color:var(--muted);min-height:46px;border-radius:12px;padding:0 14px;font-weight:600}
+.nav .ic{font-size:18px;width:22px;text-align:center}
+.nav:hover{background:var(--panel2);color:var(--text)}
+.nav.on{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--accent)}
+.sidefoot{margin-top:auto;padding:10px 8px;font-size:13px;color:var(--muted)}
+.main{padding:26px 28px 120px;max-width:1100px;width:100%}
+.bigcard{padding:26px 18px;text-align:center;display:grid;gap:10px;justify-items:center}
+.bigcard .ic{font-size:40px;color:var(--accent)}
+.bigcard p{margin:0;color:var(--muted);font-size:14px}
+.quick{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.quick button{display:flex;gap:12px;align-items:center;text-align:left;min-height:64px;justify-content:flex-start}
+.quick small{display:block;color:var(--muted);font-weight:500}
+.prev{border-radius:18px;border:1px solid var(--line);background:radial-gradient(120% 120% at 30% 20%,#2a1f55,#0d0b1e);min-height:190px;display:grid;place-items:center;text-align:center;padding:22px;font-size:22px;line-height:1.35;white-space:pre-line;position:relative}
+.prev.black{background:#000}.prev.white{background:#fff;color:#111}
+.prev .badge{position:absolute;left:12px;top:10px;font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:6px;padding:3px 8px}
+.prev .next{position:absolute;bottom:10px;left:0;right:0;font-size:13px;opacity:.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 16px}
+.two{display:grid;gap:16px;grid-template-columns:1.1fr 1fr;align-items:start}
+.barra{position:fixed;left:232px;right:0;bottom:0;background:var(--side);border-top:1px solid var(--line);padding:10px 20px;z-index:5}
+.barra .row{flex-wrap:nowrap}
+.barra .tt{min-width:0;flex:0 1 220px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:700}
+@media(max-width:800px){
+ .shell{grid-template-columns:1fr}
+ .side{position:fixed;top:auto;bottom:0;left:0;right:0;height:auto;flex-direction:row;justify-content:space-around;padding:6px 4px;border-right:0;border-top:1px solid var(--line);z-index:6;gap:0}
+ .brand,.sidefoot{display:none}
+ .nav{flex-direction:column;gap:2px;min-height:54px;padding:4px 2px;font-size:11px;justify-content:center;flex:1;text-align:center}
+ .nav.on{box-shadow:inset 0 3px 0 var(--accent)}
+ .main{padding:18px 14px 190px}
+ .grid3,.two{grid-template-columns:1fr}
+ .bigcard{grid-template-columns:auto 1fr;text-align:left;padding:14px 16px;justify-items:start;column-gap:14px;row-gap:4px}
+ .bigcard .ic{font-size:30px;grid-row:span 2;align-self:center}
+ .bigcard button{grid-column:1/-1;width:100%;margin-top:6px}
+ .barra{left:0;bottom:66px;padding:8px 12px}
+ .barra .row{flex-wrap:wrap}
+ .barra .tt{flex:1 1 100%}
+}
 </style></head>
-<body><div class="wrap">
-<h1 style="color:var(--accent);margin:0 0 4px">Panel del operador</h1>
-<div class="muted"><span class="dot" id="dot"></span><span id="conn">Conectando…</span> · <span id="quien"></span> <button id="salir" class="small hide" style="min-height:36px">Salir</button></div>
+<body>
+<div id="login" style="max-width:420px;margin:12vh auto;padding:0 20px">
+ <div class="brand" style="justify-content:center;padding-bottom:20px"><div class="logo">♪</div><div><b style="font-size:22px">Letras en Vivo</b><span>Central de operaciones</span></div></div>
+ <div class="card"><h2 style="margin-top:0">Ingresar</h2><form id="f" class="stack"><input id="email" type="email" placeholder="Correo del operador" autocomplete="username" required><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required><button class="primary" type="submit">Entrar</button><div id="err" class="muted"></div></form></div>
+</div>
 
-<div class="card" id="login" style="margin-top:16px"><h2 style="margin-top:0">Ingresar</h2><form id="f" class="stack"><input id="email" type="email" placeholder="Correo del operador" autocomplete="username" required><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required><button class="primary" type="submit">Entrar</button><div id="err" class="muted"></div></form></div>
+<div id="app" class="shell hide">
+<aside class="side">
+ <div class="brand"><div class="logo">♪</div><div><b>Letras en Vivo</b><span>Central de operaciones</span></div></div>
+ <button class="nav on" id="n-inicio"><span class="ic">⌂</span>Inicio</button>
+ <button class="nav" id="n-bib"><span class="ic">♪</span>Música</button>
+ <button class="nav" id="n-biblia"><span class="ic">📖</span>Biblia</button>
+ <button class="nav" id="n-vivo"><span class="ic">▣</span>Proyección</button>
+ <button class="nav" id="n-set"><span class="ic">☰</span>Listas</button>
+ <button class="nav" id="n-ajustes"><span class="ic">⚙</span>Ajustes</button>
+ <div class="sidefoot"><span class="dot" id="dot"></span><span id="conn">Conectando…</span><br><span id="quien" style="word-break:break-all"></span></div>
+</aside>
 
-<div id="app" class="hide">
-<div class="tabs"><button id="b-vivo" class="on">En vivo</button><button id="b-bib">Biblioteca</button><button id="b-set">Setlist</button></div>
-<div id="msg" class="muted" style="margin-bottom:8px"></div>
+<main class="main">
+<div id="msg" class="muted" style="margin-bottom:8px;min-height:0"></div>
 
-<section id="t-vivo" class="stack">
- <div class="chips" id="chips"></div>
- <div class="card"><h2 id="titulo" style="margin:0 0 2px"></h2><div class="muted" id="meta"></div></div>
- <div class="card hide" id="player">
-  <audio id="audio" preload="auto"></audio>
-  <div class="row"><button id="play" class="primary" style="min-width:110px">▶ Reproducir</button><span id="tiempo" class="muted" style="min-width:90px">0:00 / 0:00</span><input id="seek" type="range" min="0" max="1000" value="0" style="flex:1;min-width:120px" aria-label="Posición de la canción"></div>
-  <div class="row" style="margin-top:10px"><button id="auto" class="small on">Avance automático: SÍ</button><button id="grabar" class="small">Grabar tiempos</button></div>
-  <div id="recmsg" class="muted" style="margin-top:8px"></div>
+<section id="t-inicio" class="stack">
+ <div><h1 class="pg">Bienvenido</h1><div class="muted">¿Qué deseas hacer hoy?</div></div>
+ <div class="grid3">
+  <div class="card bigcard"><div class="ic">♪</div><h2 style="margin:0">Música</h2><p>Biblioteca de canciones, letras y audios.</p><button class="primary" id="i-bib">Abrir</button></div>
+  <div class="card bigcard"><div class="ic">📖</div><h2 style="margin:0">Biblia</h2><p>Lee, busca y proyecta pasajes. Próximamente.</p><button class="primary" id="i-biblia">Abrir</button></div>
+  <div class="card bigcard"><div class="ic">▣</div><h2 style="margin:0">Proyección</h2><p>Pasá las partes de la canción en vivo.</p><button class="primary" id="i-vivo">Abrir</button></div>
  </div>
- <div class="stack" id="partes"></div>
- <div class="grid2"><button id="ant" style="min-height:72px">← Anterior</button><button id="sig" class="primary" style="min-height:72px">Siguiente →</button></div>
- <div class="grid2"><button id="negra">Pantalla negra (B)</button><button id="blanca">Pantalla blanca (W)</button></div>
- <div class="muted">Atajos: ← → partes · Espacio siguiente · B negra · W blanca</div>
+ <h3 style="margin:8px 0 0">Accesos rápidos</h3>
+ <div class="quick">
+  <button id="q-ultima"><span style="font-size:22px;color:var(--accent)">★</span><span><b>Última canción</b><small id="qUltima">—</small></span></button>
+  <button id="q-set"><span style="font-size:22px;color:var(--accent)">☰</span><span><b>Setlist de hoy</b><small id="qSet">—</small></span></button>
+  <button id="q-proy"><span style="font-size:22px;color:var(--accent)">⧉</span><span><b>Abrir pantalla de proyección</b><small>Se abre en otra ventana</small></span></button>
+  <button id="q-mus"><span style="font-size:22px;color:var(--accent)">👥</span><span><b>Vista de músicos</b><small>Enlace para compartir</small></span></button>
+ </div>
+</section>
+
+<section id="t-vivo" class="stack hide">
+ <div class="row" style="justify-content:space-between"><div><h1 class="pg">Proyección</h1><div class="muted">Controlá lo que se ve en el proyector y en los celulares.</div></div><button id="abrirProy" class="small primary">⧉ Abrir pantalla</button></div>
+ <div class="chips" id="chips"></div>
+ <div class="two">
+  <div class="stack">
+   <div class="card"><h2 id="titulo" style="margin:0 0 2px"></h2><div class="muted" id="meta"></div></div>
+   <div class="prev" id="prev"><span class="badge" id="pbadge">EN VIVO</span><span id="ptxt"></span><span class="next" id="pnext"></span></div>
+   <div class="grid2"><button id="ant" style="min-height:72px">← Anterior</button><button id="sig" class="primary" style="min-height:72px">Siguiente →</button></div>
+   <div class="grid2"><button id="negra">Pantalla negra (B)</button><button id="blanca">Pantalla blanca (W)</button></div>
+   <div class="muted">Atajos: ← → partes · Espacio siguiente · B negra · W blanca</div>
+  </div>
+  <div class="stack" id="partes"></div>
+ </div>
 </section>
 
 <section id="t-bib" class="stack hide">
+ <div><h1 class="pg">Música</h1><div class="muted">Tu biblioteca de canciones.</div></div>
  <div class="row"><input id="buscar" type="search" placeholder="Buscar canción…" style="flex:1"><button id="nueva" class="primary">+ Nueva</button></div>
  <div class="card hide" id="editor">
   <h2 id="eh" style="margin-top:0">Nueva canción</h2>
@@ -53,14 +126,37 @@ input[type=range]{padding:0;min-height:36px;accent-color:var(--accent)}
   <div id="tiempos" class="stack" style="margin-top:8px"></div>
   <div class="row" style="margin-top:14px"><button id="guardar" class="primary">Guardar</button><button id="cancelar">Cancelar</button><button id="borrar" class="hide" style="margin-left:auto">Borrar canción</button></div>
  </div>
- <div id="dLog" class="muted" style="font-size:13px;margin:0 0 10px;white-space:pre-wrap"></div>
  <div class="stack" id="lista"></div>
  <button id="ejemplo" class="small">Agregar canción de ejemplo</button>
 </section>
 
+<section id="t-biblia" class="stack hide">
+ <div><h1 class="pg">Biblia</h1><div class="muted">Próximamente</div></div>
+ <div class="card"><p style="margin-top:0">Acá vas a poder buscar un pasaje (por ejemplo «Juan 3:16»), armar la lista de versículos del mensaje y proyectarlos, con música de fondo.</p><p class="muted" style="margin-bottom:0">Se arma en la próxima etapa.</p></div>
+</section>
+
 <section id="t-set" class="stack hide">
- <div class="muted">Armá el orden del día. Agregá canciones con «+ Setlist» desde la Biblioteca.</div>
+ <div><h1 class="pg">Listas</h1><div class="muted">Orden del día. Agregá canciones con «+ Setlist» desde Música.</div></div>
  <div class="stack" id="setlist"></div>
 </section>
-</div></div>
+
+<section id="t-ajustes" class="stack hide">
+ <div><h1 class="pg">Ajustes</h1></div>
+ <div class="card"><h3 style="margin-top:0">Drive</h3><div class="muted" style="margin-bottom:10px">Las canciones se sincronizan solas desde tu carpeta de Drive (música y letras).</div><div id="dLog" class="muted" style="white-space:pre-wrap;margin-bottom:10px"></div><button id="dNow" class="small">↻ Sincronizar ahora</button></div>
+ <div class="card"><h3 style="margin-top:0">Cuenta</h3><div class="muted" style="margin-bottom:10px">Sesión del operador.</div><button id="salir" class="small">Salir</button></div>
+</section>
+</main>
+
+<div class="barra hide" id="barra">
+ <div class="row">
+  <audio id="audio" preload="auto"></audio>
+  <span class="tt" id="barraTit"></span>
+  <button id="play" class="primary" style="min-width:120px">▶ Reproducir</button>
+  <input id="seek" type="range" min="0" max="1000" value="0" style="flex:1;min-width:120px" aria-label="Posición de la canción">
+  <span id="tiempo" class="muted" style="min-width:90px">0:00 / 0:00</span>
+  <button id="auto" class="small on">Auto: SÍ</button><button id="grabar" class="small">Grabar tiempos</button>
+ </div>
+ <div id="recmsg" class="muted" style="margin-top:6px"></div>
+</div>
+</div>
 <script type="module" src="operador.js"></script></body></html>

@@ -1,0 +1,11 @@
+// Configuración del proyecto de Firebase "letras-en-vivo".
+// Estos datos NO son secretos: la seguridad la dan las reglas de la base de datos.
+export const firebaseConfig = {
+  apiKey: "AIzaSyCQGuj51cSf3zVjwPS5zsTE_yE1gLYQQxQ",
+  authDomain: "letras-en-vivo.firebaseapp.com",
+  databaseURL: "https://letras-en-vivo-default-rtdb.firebaseio.com",
+  projectId: "letras-en-vivo",
+  storageBucket: "letras-en-vivo.firebasestorage.app",
+  messagingSenderId: "312620535980",
+  appId: "1:312620535980:web:274ac557e732681a3f8f09"
+};

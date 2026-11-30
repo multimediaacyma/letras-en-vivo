@@ -1,0 +1,13 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css"></head>
+<body><div class="wrap">
+<h1 style="color:var(--accent);margin:0 0 4px">Panel del operador</h1>
+<div class="muted" id="estado"><span class="dot" id="dot"></span><span id="conn">Conectando…</span></div>
+<div class="card" id="login" style="margin-top:16px"><h2 style="margin-top:0">Ingresar</h2><form id="f" style="display:grid;gap:10px"><input id="email" type="email" placeholder="Correo del operador" autocomplete="username" required><input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" required><button class="primary" type="submit">Entrar</button><div id="err" class="muted"></div></form></div>
+<div id="panel" hidden style="margin-top:16px;display:none;gap:14px">
+ <div class="card"><div class="muted" id="quien"></div><h2 id="titulo" style="margin:6px 0 2px"></h2><div class="muted" id="meta"></div><div style="margin-top:10px"><button id="cargar">Cargar canción de prueba</button> <button id="salir">Salir</button></div><div id="msg" class="muted" style="margin-top:8px"></div></div>
+ <div class="card"><div id="partes" style="display:grid;gap:10px"></div></div>
+ <div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px"><button id="ant" style="min-height:72px">← Anterior</button><button id="sig" class="primary" style="min-height:72px">Siguiente →</button></div>
+ <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button id="negra">Pantalla negra (B)</button><button id="blanca">Pantalla blanca (W)</button></div>
+ <div class="muted">Atajos: ← → partes · Espacio siguiente · B negra · W blanca</div>
+</div></div>
+<script type="module" src="operador.js"></script></body></html>

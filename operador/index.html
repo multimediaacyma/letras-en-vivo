@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css?v=8">
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Operador · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css?v=10">
 <style>
 :root{--bg:#0D0D14;--panel:#151520;--panel2:#1D1D2B;--line:#2A2A3D;--text:#F1F0FA;--muted:#9A98B5;--accent:#7C6CF5;--onaccent:#fff;--side:#11111A}
 body{overflow-x:hidden}
@@ -43,6 +43,8 @@ h1.pg{margin:0 0 4px;font-size:28px}
 select{min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel2);color:var(--text);padding:0 12px;width:100%;font:inherit}
 input[type=color]{padding:4px;min-height:48px}
 .chk{display:flex;gap:10px;align-items:center;min-height:48px}.chk input{width:22px;min-height:22px;accent-color:var(--accent)}
+.verso{text-align:left;font-weight:500;min-height:0;padding:10px 14px;line-height:1.4}
+.cur{border-color:var(--accent)}
 .prev.black{background:#000}.prev.white{background:#fff;color:#111}
 .prev .badge{position:absolute;left:12px;top:10px;font-size:11px;font-weight:700;background:var(--accent);color:#fff;border-radius:6px;padding:3px 8px}
 .prev .next{position:absolute;bottom:10px;left:0;right:0;font-size:13px;opacity:.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 16px}
@@ -157,8 +159,28 @@ input[type=color]{padding:4px;min-height:48px}
 </section>
 
 <section id="t-biblia" class="stack hide">
- <div><h1 class="pg">Biblia</h1><div class="muted">Próximamente</div></div>
- <div class="card"><p style="margin-top:0">Acá vas a poder buscar un pasaje (por ejemplo «Juan 3:16»), armar la lista de versículos del mensaje y proyectarlos, con música de fondo.</p><p class="muted" style="margin-bottom:0">Se arma en la próxima etapa.</p></div>
+ <div><h1 class="pg">Biblia</h1><div class="muted" id="bVersion">Reina-Valera 1909</div></div>
+ <div class="row"><input id="bCita" placeholder="Escribí una cita, por ejemplo: Juan 3:16 o Salmos 23" style="flex:1;min-width:220px"><button id="bIr" class="primary">Buscar</button></div>
+ <div class="two">
+  <div class="card">
+   <div class="grid2"><div><label class="l" style="margin-top:0">Libro</label><select id="bLibro"></select></div><div><label class="l" style="margin-top:0">Capítulo</label><select id="bCap"></select></div></div>
+   <div id="bVersos" class="stack" style="margin-top:12px;max-height:460px;overflow:auto"></div>
+   <div class="row" style="margin-top:12px"><button id="bProy" class="primary">Proyectar selección</button><button id="bAdd">+ Pasajes del mensaje</button></div>
+   <div id="bSelInfo" class="muted" style="margin-top:8px;font-size:13px"></div>
+  </div>
+  <div class="stack">
+   <div class="card"><h3 style="margin:0 0 8px">Pasajes del mensaje</h3><div id="bCola" class="stack"></div><div class="muted" id="bColaVacia" style="font-size:14px">Agregá los versículos del mensaje con «+ Pasajes del mensaje». Con «Siguiente» pasás de uno al otro.</div></div>
+   <div class="card" id="fondo"><h3 style="margin:0 0 4px">Música de fondo</h3><div class="muted" id="fNombre" style="margin-bottom:8px">Sin pista</div>
+    <audio id="bgAudio" preload="auto"></audio><div id="bgYT" class="hide" style="margin-bottom:8px"></div>
+    <div class="row"><button id="fPrev" class="small" aria-label="Anterior">◀◀</button><button id="fPlay" class="small primary" style="min-width:120px">▶ Música</button><button id="fNext" class="small" aria-label="Siguiente">▶▶</button><input id="fVol" type="range" min="0" max="100" value="60" style="flex:1;min-width:100px" aria-label="Volumen de la música de fondo"></div>
+    <label class="chk"><input type="checkbox" id="fDuck" checked> Bajar la música al proyectar un versículo</label>
+    <div class="stack" id="fLista" style="max-height:170px;overflow:auto"></div>
+    <div class="row" style="margin-top:8px"><button id="fArchivo" class="small">+ Desde mi dispositivo</button><input id="fFile" type="file" accept="audio/*" multiple class="hide"></div>
+    <div class="row" style="margin-top:8px"><input id="fYT" placeholder="Enlace de YouTube (opcional)" style="flex:1;min-width:160px"><button id="fYTok" class="small">Usar</button></div>
+    <div class="muted" style="font-size:12px;margin-top:6px">La música suena solo en este equipo. YouTube puede traer anuncios (Brave los bloquea).</div>
+   </div>
+  </div>
+ </div>
 </section>
 
 <section id="t-set" class="stack hide">
@@ -168,6 +190,8 @@ input[type=color]{padding:4px;min-height:48px}
 
 <section id="t-ajustes" class="stack hide">
  <div><h1 class="pg">Ajustes</h1></div>
+ <div class="card"><h3 style="margin-top:0">Enlace para los músicos</h3><div class="muted" style="margin-bottom:10px">Escaneen el código o abran el enlace. No necesitan usuario ni contraseña, y no pueden modificar nada.</div>
+  <div class="row" style="align-items:flex-start"><img id="qr" alt="Código QR del enlace de músicos" width="180" height="180" style="border-radius:12px;background:#fff;padding:8px"><div class="stack" style="flex:1;min-width:200px"><input id="mLink" readonly><button id="mCopiar" class="small primary">Copiar enlace</button></div></div></div>
  <div class="card"><h3 style="margin-top:0">Drive</h3><div class="muted" style="margin-bottom:10px">Las canciones se sincronizan solas desde tu carpeta de Drive (música y letras).</div><div id="dLog" class="muted" style="white-space:pre-wrap;margin-bottom:10px"></div><button id="dNow" class="small">↻ Sincronizar ahora</button></div>
  <div class="card"><h3 style="margin-top:0">Cuenta</h3><div class="muted" style="margin-bottom:10px">Sesión del operador.</div><button id="salir" class="small">Salir</button></div>
 </section>
@@ -185,4 +209,4 @@ input[type=color]{padding:4px;min-height:48px}
  <div id="recmsg" class="muted" style="margin-top:6px"></div>
 </div>
 </div>
-<script type="module" src="operador.js?v=8"></script></body></html>
+<script type="module" src="operador.js?v=10"></script></body></html>

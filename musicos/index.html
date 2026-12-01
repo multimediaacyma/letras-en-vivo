@@ -1,6 +1,50 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Músicos · Letras en Vivo</title><link rel="stylesheet" href="../comun/ui.css?v=8">
-<style>#actual{white-space:pre-line;font-weight:700;line-height:1.35;margin:14px 0}#sig{white-space:pre-line;color:#6F8588;line-height:1.35}</style></head>
-<body><div class="wrap"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="muted"><span class="dot" id="dot"></span><span id="conn">Conectando…</span></div><div><button id="menos" aria-label="Letra más chica" style="min-height:44px">A−</button> <button id="mas" aria-label="Letra más grande" style="min-height:44px">A+</button></div></div>
-<h1 id="titulo" style="color:var(--accent);margin:12px 0 0"></h1><div class="muted" id="meta"></div>
-<div id="actual" style="font-size:32px"></div><div class="muted" id="proxLabel" style="font-size:12px;letter-spacing:.08em"></div><div id="sig" style="font-size:22px"></div></div>
-<script type="module" src="musicos.js?v=8"></script></body></html>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0D0D14"><title>Músicos · Letras en Vivo</title>
+<link rel="stylesheet" href="../comun/ui.css?v=10">
+<style>
+:root{--bg:#0D0D14;--panel:#151520;--panel2:#1D1D2B;--line:#2A2A3D;--text:#F1F0FA;--muted:#9A98B5;--accent:#7C6CF5;--onaccent:#fff;--dim:#6C6A86}
+body.claro{--bg:#F6F5FB;--panel:#FFFFFF;--panel2:#ECEAF6;--line:#D9D6EA;--text:#1B1A2B;--muted:#605E7A;--accent:#6355E0;--onaccent:#fff;--dim:#A9A6C2}
+body{min-height:100vh}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 14px 10px;border-bottom:1px solid var(--line)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.small{min-height:44px;padding:0 14px}
+.hide{display:none!important}
+.main{max-width:900px;margin:0 auto;padding:14px 14px 60px}
+#actual{white-space:pre-line;font-weight:700;line-height:1.35;margin:10px 0}
+#sig{white-space:pre-line;color:var(--dim);line-height:1.35}
+.item{display:flex;gap:10px;align-items:center;justify-content:flex-start;text-align:left;width:100%;min-height:58px}
+.item .grow{flex:1;min-width:0}
+.item small{display:block;color:var(--muted);font-weight:500}
+.item.on small{color:inherit;opacity:.85}
+.banda{background:var(--accent);color:var(--onaccent);border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+.banda button{min-height:38px;background:#fff3;border-color:#fff5;color:inherit}
+.stack{display:grid;gap:8px}
+.parte{margin:16px 0}.parte .et{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);font-weight:800}.parte .tx{white-space:pre-line;line-height:1.45;margin-top:4px}
+.tabs2{display:flex;gap:8px;margin:12px 0}.tabs2 button{flex:1;min-height:42px}
+</style></head>
+<body>
+<div class="top">
+ <div class="row" style="justify-content:space-between"><div class="muted"><span class="dot" id="dot"></span><span id="conn">Conectando…</span></div>
+  <div class="row"><button id="menos" class="small" aria-label="Letra más chica">A−</button><button id="mas" class="small" aria-label="Letra más grande">A+</button><button id="tema" class="small" aria-label="Cambiar entre modo oscuro y claro">☀</button></div></div>
+ <div class="seg"><button id="mVivo" class="on">En vivo</button><button id="mExp">Explorar</button></div>
+</div>
+<div class="main">
+ <section id="vVivo">
+  <h1 id="titulo" style="color:var(--accent);margin:8px 0 0;font-size:24px"></h1><div class="muted" id="meta"></div>
+  <div id="actual" style="font-size:32px"></div><div class="muted" id="proxLabel" style="font-size:12px;letter-spacing:.08em"></div><div id="sig" style="font-size:22px"></div>
+ </section>
+ <section id="vExp" class="hide">
+  <div id="enVivoBanda" class="banda hide"><span>Ahora en vivo: <b id="bandaTit"></b></span><button id="bandaIr">Ver</button></div>
+  <div id="lista">
+   <input id="buscar" type="search" placeholder="Buscar canción…">
+   <div class="tabs2"><button id="tHoy" class="on">Setlist de hoy</button><button id="tTodas">Todas</button></div>
+   <div class="stack" id="items"></div>
+  </div>
+  <div id="detalle" class="hide">
+   <button id="volver" class="small">← Volver</button>
+   <h1 id="dTit" style="color:var(--accent);margin:12px 0 0;font-size:26px"></h1><div class="muted" id="dMeta"></div>
+   <div id="dPartes" style="font-size:22px"></div>
+  </div>
+ </section>
+</div>
+<script type="module" src="musicos.js?v=10"></script></body></html>

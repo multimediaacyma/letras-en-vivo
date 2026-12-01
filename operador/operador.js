@@ -1,8 +1,10 @@
-import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js?v=8";
-import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js?v=8";
-import { parseTexto, formatSecciones, paginar, CFG_DEFECTO } from "../comun/letras.js?v=8";
-import { driveFolderUrl } from "../comun/config.js?v=8";
-import { idDeDrive, urlAudio, mmss, idDeCarpeta, normalizar, quitarExtension, listarCarpeta, leerLetra, hayClave } from "../comun/drive.js?v=8";
+import { auth, watch, write, patch, borrar, watchConnection, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../comun/firebase.js?v=10";
+import { SONG_PRUEBA, SONG_PRUEBA_ID, LIVE_INICIAL } from "../comun/modelo.js?v=10";
+import { parseTexto, formatSecciones, paginar, CFG_DEFECTO } from "../comun/letras.js?v=10";
+import { driveFolderUrl } from "../comun/config.js?v=10";
+import { iniciarBiblia } from "./biblia.js?v=10";
+import { iniciarFondo } from "./fondo.js?v=10";
+import { idDeDrive, urlAudio, mmss, idDeCarpeta, normalizar, quitarExtension, listarCarpeta, leerLetra, hayClave } from "../comun/drive.js?v=10";
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => {
@@ -61,8 +63,8 @@ const PAGINAS = ["inicio", "vivo", "bib", "biblia", "set", "ajustes"];
 function tab(n) {
   PAGINAS.forEach((x) => { $("t-" + x).classList.toggle("hide", x !== n); $("n-" + x).className = "nav" + (x === n ? " on" : ""); });
   window.scrollTo(0, 0);
-  if (n === "vivo" && $("prevFrame").getAttribute("src") === "about:blank") $("prevFrame").src = "../proyeccion/?v=8&embed=1";
-  if (n === "inicio" && $("iFrame").getAttribute("src") === "about:blank") $("iFrame").src = "../proyeccion/?v=8&embed=1";
+  if (n === "vivo" && $("prevFrame").getAttribute("src") === "about:blank") $("prevFrame").src = "../proyeccion/?v=10&embed=1";
+  if (n === "inicio" && $("iFrame").getAttribute("src") === "about:blank") $("iFrame").src = "../proyeccion/?v=10&embed=1";
 }
 PAGINAS.forEach((x) => ($("n-" + x).onclick = () => tab(x)));
 $("i-bib").onclick = () => tab("bib"); $("i-biblia").onclick = () => tab("biblia"); $("i-vivo").onclick = () => tab("vivo");
@@ -90,6 +92,10 @@ $("q-mus").onclick = async () => {
 };
 const enVivo = () => !$("t-vivo").classList.contains("hide") || !$("t-inicio").classList.contains("hide");
 
+// ---------- Biblia y música de fondo ----------
+const biblia = iniciarBiblia({ $, el, patch, write, watch, seguro, msg, getLive: () => live, tab });
+const fondo = iniciarFondo({ $, el, msg, getLive: () => live, audioCancion: () => audio });
+
 // ---------- En vivo ----------
 const idx = () => (live && live.sectionIdx) || 0;
 function renderVivo() {
@@ -97,6 +103,10 @@ function renderVivo() {
   // Chips del setlist
   $("chips").innerHTML = "";
   setlist.forEach((id, i) => { if (songs[id]) $("chips").append(el("button", { class: id === (live && live.songId) ? "on" : "", text: (i + 1) + " · " + songs[id].title, on: { click: () => elegir(id) } })); });
+  if (live && live.mode === "verse" && live.verse) {
+    $("titulo").textContent = live.verse.ref; $("meta").textContent = "Versículo · " + (live.screen === "live" ? "EN VIVO" : live.screen === "black" ? "PANTALLA NEGRA" : "PANTALLA BLANCA"); $("partes").innerHTML = ""; $("pbadge").textContent = $("meta").textContent.split(" · ")[1];
+    $("negra").className = live.screen === "black" ? "on" : ""; $("blanca").className = live.screen === "white" ? "on" : ""; renderInicio(); return;
+  }
   if (!song || !song.sections) {
     $("titulo").textContent = "Elegí una canción"; $("meta").textContent = "Desde Listas o Música."; $("partes").innerHTML = ""; $("barra").classList.add("hide");  renderInicio(); return;
   }
@@ -126,6 +136,7 @@ function renderInicio() {
   const screen = (live && live.screen) || "live";
   $("iBadge").textContent = screen === "live" ? "EN VIVO" : screen === "black" ? "PANTALLA NEGRA" : "PANTALLA BLANCA";
   $("iNegra").className = screen === "black" ? "on" : ""; $("iBlanca").className = screen === "white" ? "on" : "";
+  if (live && live.mode === "verse" && live.verse) { $("iTitulo").textContent = live.verse.ref; $("iMeta").textContent = "Versículo · Reina-Valera 1909"; $("iPartes").innerHTML = ""; return; }
   if (!song || !song.sections) { $("iTitulo").textContent = "Elegí una canción"; $("iMeta").textContent = "Tocá una canción de la lista para proyectarla."; $("iPartes").innerHTML = ""; return; }
   const i = idx(), pags = paginasDe(i);
   $("iTitulo").textContent = song.title;
@@ -151,6 +162,7 @@ const subActual = () => (live && live.sub) || 0;
 const paginasDe = (k) => (song && song.sections && song.sections[k] ? paginar(song.sections[k].text, cfg().lines).length : 1);
 // Avanza o retrocede: primero las pantallas de una misma parte (si hay límite de líneas), después las partes
 function avanzar(d) {
+  if (live && live.mode === "verse") return biblia.pasar(d);
   if (!song || !song.sections) return;
   const i = idx(), sub = subActual();
   if (!rec && d > 0 && sub + 1 < paginasDe(i)) return void seguro(() => patch("live", { sub: sub + 1, ts: Date.now() }));
@@ -289,10 +301,12 @@ async function sincronizarDrive() {
   sincronizando = true; logDrive("Drive: sincronizando…");
   try {
     const sub = (await listarCarpeta(fid)).filter((f) => f.mimeType === "application/vnd.google-apps.folder");
-    const carpMusica = sub.find((f) => /music|audio|cancion/.test(normalizar(f.name)));
+    const carpFondo = sub.find((f) => /fondo|ambient|instrumental|background/.test(normalizar(f.name)));
+    const carpMusica = sub.filter((f) => f !== carpFondo).find((f) => /music|audio|cancion/.test(normalizar(f.name)));
     const carpLetras = sub.find((f) => /letra|lyric/.test(normalizar(f.name)));
     if (!carpMusica || !carpLetras) return logDrive("Drive: no encontré las subcarpetas «Música» y «Letras». Encontré: " + (sub.map((f) => f.name).join(", ") || "ninguna") + ".");
     const [audios, letras] = await Promise.all([listarCarpeta(carpMusica.id), listarCarpeta(carpLetras.id)]);
+    if (carpFondo) { const pf = (await listarCarpeta(carpFondo.id)).filter((a) => /^audio\//.test(a.mimeType) || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(a.name)).map((a) => ({ id: a.id, name: quitarExtension(a.name) })).sort((x, y) => x.name.localeCompare(y.name, "es")); fondo.setDrive(pf); }
     const audioPorNombre = {}; audios.filter((a) => /^audio\//.test(a.mimeType) || /\.(mp3|m4a|wav|ogg|aac|flac)$/i.test(a.name)).forEach((a) => (audioPorNombre[normalizar(a.name)] = a));
     let nuevas = 0, actualizadas = 0; const sinAudio = [], formato = [], errores = [];
     for (const l of letras) {
@@ -348,4 +362,12 @@ $("aMas").onclick = () => guardarCfg({ size: Math.min(200, (Number(cfg().size) |
 $("aMenos").onclick = () => guardarCfg({ size: Math.max(50, (Number(cfg().size) || 100) - 10) });
 watch("live", pintarCfg);
 
-$("iFrame").src = "../proyeccion/?v=8&embed=1";
+$("iFrame").src = "../proyeccion/?v=10&embed=1";
+
+// Enlace y QR para músicos
+{
+  const url = new URL("../musicos/", location.href).href;
+  $("mLink").value = url;
+  $("qr").src = "https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=0&data=" + encodeURIComponent(url);
+  $("mCopiar").onclick = async () => { try { await navigator.clipboard.writeText(url); msg("Enlace copiado."); } catch (e) { $("mLink").select(); msg("Copialo con Ctrl+C."); } };
+}

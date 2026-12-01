@@ -1,7 +1,7 @@
-import { watch } from "../comun/firebase.js?v=8";
-import { cache } from "../comun/modelo.js?v=8";
-import { paginar, CFG_DEFECTO, FUENTES } from "../comun/letras.js?v=8";
-import { idDeDrive, urlAudio } from "../comun/drive.js?v=8";
+import { watch } from "../comun/firebase.js?v=10";
+import { cache } from "../comun/modelo.js?v=10";
+import { paginar, CFG_DEFECTO, FUENTES } from "../comun/letras.js?v=10";
+import { idDeDrive, urlAudio } from "../comun/drive.js?v=10";
 const $ = (id) => document.getElementById(id);
 const EMBED = new URLSearchParams(location.search).has("embed");
 let song = (cache.load("song") || {}).data || null, songId = (cache.load("song") || {}).id || null, live = cache.load("live"), unsub = null, sid = null, ultimo = null, ultimoEstilo = "";
@@ -17,8 +17,8 @@ function fondo(c) {
   return { background: NEBULOSA };
 }
 // Achica la letra hasta que entre en la pantalla
-function ajustar(c) {
-  const txt = $("txt"), base = innerWidth * 0.06 * ((Number(c.size) || 100) / 100);
+function ajustar(c, mult = 1) {
+  const txt = $("txt"), base = innerWidth * 0.06 * mult * ((Number(c.size) || 100) / 100);
   let px = base; txt.style.fontSize = px + "px";
   for (let i = 0; i < 40 && px > 14 && (txt.scrollHeight > innerHeight * 0.80 || txt.scrollWidth > innerWidth * 0.90); i++) { px *= 0.92; txt.style.fontSize = px + "px"; }
 }
@@ -26,20 +26,23 @@ function render() {
   const stage = $("stage"), txt = $("txt");
   const c = { ...CFG_DEFECTO, ...((live && live.cfg) || {}) };
   const pantalla = (live && live.screen) || "live";
-  const sec = song && live && songId === live.songId && song.sections && song.sections[live.sectionIdx || 0];
+  const verso = live && live.mode === "verse" && live.verse;
+  const sec = !verso && song && live && songId === live.songId && song.sections && song.sections[live.sectionIdx || 0];
   Object.assign(stage.style, pantalla === "white" ? { background: "#fff" } : pantalla === "black" ? { background: "#000" } : fondo(c));
   stage.style.color = pantalla === "white" ? "#111" : "#fff";
   txt.style.fontFamily = FUENTES[c.font] || FUENTES.Inter;
-  $("titulo").textContent = pantalla === "live" && c.title && song ? song.title + (song.author ? " · " + song.author : "") : "";
+  $("titulo").textContent = pantalla === "live" && c.title ? (verso ? "Reina-Valera 1909" : song ? song.title + (song.author ? " · " + song.author : "") : "") : "";
+  $("refe").textContent = pantalla === "live" && verso ? live.verse.ref : "";
   $("marca").textContent = pantalla === "live" ? c.brand || "" : "";
   let nuevo = "";
   if (pantalla === "live") {
-    if (sec) { const pags = paginar(sec.text, c.lines); nuevo = pags[Math.min(live.sub || 0, pags.length - 1)]; }
+    if (verso) nuevo = live.verse.text;
+    else if (sec) { const pags = paginar(sec.text, c.lines); nuevo = pags[Math.min(live.sub || 0, pags.length - 1)]; }
     else if (EMBED) nuevo = "";
   }
-  const clave = nuevo + "|" + c.font + "|" + c.size + "|" + c.lines + "|" + innerWidth;
+  const clave = (verso ? "v" : "c") + nuevo + "|" + c.font + "|" + c.size + "|" + c.lines + "|" + innerWidth;
   if (clave === ultimoEstilo) return; ultimoEstilo = clave;
-  const poner = () => { txt.textContent = nuevo; ajustar(c); txt.style.opacity = 1; txt.style.transform = "none"; };
+  const poner = () => { txt.textContent = nuevo; ajustar(c, verso ? 0.75 : 1); txt.style.opacity = 1; txt.style.transform = "none"; };
   if (c.trans === "none" || nuevo === ultimo) { ultimo = nuevo; poner(); return; }
   ultimo = nuevo;
   txt.style.opacity = 0; txt.style.transform = c.trans === "slide" ? "translateY(3vh)" : "none";
